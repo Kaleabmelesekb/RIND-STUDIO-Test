@@ -2194,19 +2194,28 @@ fn paint_bar_button(
     let mut ink = look.ink.unwrap_or(c.text).to_color32();
     let content = content_rect(slot, !look.caption.is_empty(), m);
     // Rind's look: a button without a caption rests on a rounded `controlFill` tile.
-    if tokens::styled() && look.caption.is_empty() && !look.lit && !look.disabled {
+    let styled = tokens::styled();
+    if styled && look.caption.is_empty() && !look.disabled {
         let side = TILE * slot.width().min(slot.height());
         let tile = Rect::from_center_size(content.center(), Vec2::splat(side));
-        let fill = c.control_fill.to_color32();
+        // A lit button (the mixer's, the keyboard settings') is the accent tile.
+        let fill = if look.lit {
+            c.accent.to_color32()
+        } else {
+            c.control_fill.to_color32()
+        };
         let radius = tokens::radius(m, tokens::RADIUS_M);
         ui.painter().rect_filled(tile, radius, tone(fill));
-    }
-    if look.lit {
+        if look.lit {
+            ink = c.background.to_color32();
+        }
+    } else if look.lit {
         let r = LIT_R * slot.width();
         ui.painter().circle_filled(content.center(), r, tone(text));
         ink = c.control_fill.to_color32();
     }
-    if look.ring {
+    // Rind's look rests its buttons on tiles, not in rings.
+    if look.ring && !styled {
         let ring = egui::Stroke::new(2.0 / m.ppp(), text);
         (ui.painter()).circle_stroke(content.center(), PLAY_RING * slot.width(), ring);
     }
