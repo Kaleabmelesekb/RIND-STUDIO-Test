@@ -142,7 +142,7 @@ pub fn collapsed(
         return;
     }
     band(ui.painter(), view, view.bottom(), color, cx.m);
-    if tabs(ui, (view, view.bottom()), tab, name, cx).is_some() {
+    if tabs(ui, (view, view.bottom()), tab, (color, name), cx).is_some() {
         *open = true;
     }
 }
@@ -161,7 +161,7 @@ pub fn tabs(
     ui: &mut Ui,
     (view, editor_top): (Rect, f32),
     tab: &mut DockTab,
-    name: &str,
+    (color, name): (Color32, &str),
     cx: &UiCtx,
 ) -> Option<(DockTab, bool)> {
     if !tokens::styled() {
@@ -173,7 +173,21 @@ pub fn tabs(
         .rect_filled(bar, 0.0, c.module_fill.to_color32());
     let text = c.text.to_color32();
     let font = m.font_id(FontSize::Pt12);
-    let mut x = view.left() + m.u(0.6);
+    let mut x = view.left() + m.u(0.5);
+    // The grip, then the channel's stripe and name.
+    let grip = Rect::from_center_size(
+        pos2(x + m.u(0.55), bar.center().y),
+        vec2(m.u(1.1), m.u(0.13)),
+    );
+    ui.painter()
+        .rect_filled(grip, m.u(0.065), text.gamma_multiply(0.3));
+    x = grip.right() + m.u(0.5);
+    let stripe = Rect::from_center_size(
+        pos2(x + m.u(0.08), bar.center().y),
+        vec2(m.u(0.16), m.u(0.6)),
+    );
+    ui.painter().rect_filled(stripe, m.u(0.08), color);
+    x = stripe.right() + m.u(0.4);
     let label = ui.painter().text(
         pos2(x, bar.center().y),
         eframe::egui::Align2::LEFT_CENTER,
@@ -296,9 +310,17 @@ pub fn ribbon(
     let (lo_shift, hi_shift) = ribbon_shifts(view, screen_right, m);
     let shown = shift.max(lo_shift).min(hi_shift);
     let left = base + m.u(shown);
-    let rect = Rect::from_min_size(pos2(m.floor_px(left), editor_top), size);
+    let rect = if tokens::styled() {
+        chip(view, editor_top, 0, m)
+    } else {
+        Rect::from_min_size(pos2(m.floor_px(left), editor_top), size)
+    };
     let reach = m.u(RIBBON_REACH);
-    let touch = Rect::from_min_max(rect.min - vec2(reach, 0.0), rect.max + vec2(reach, reach));
+    let touch = if tokens::styled() {
+        rect.expand(m.u(0.1))
+    } else {
+        Rect::from_min_max(rect.min - vec2(reach, 0.0), rect.max + vec2(reach, reach))
+    };
     let id = Id::new("editor_close");
     let response = crate::ui::focus::interact(ui, touch, id, Sense::click_and_drag());
     let h = view.height();
@@ -374,6 +396,27 @@ pub fn ribbon(
     }
     closed |= response.clicked();
 
+    if tokens::styled() {
+        // A chip on the header, not the colour ribbon.
+        let fill = c.menu_fill.to_color32();
+        let fill = if widgets::hovered(ui, &response) {
+            widgets::brighter(fill, 1.25)
+        } else {
+            fill
+        };
+        let radius = tokens::radius(m, tokens::RADIUS_M);
+        ui.painter().rect_filled(rect, radius, fill);
+        crate::ui::tooltip::tip(ui, rect, "Close the dock", Some("close"));
+        draw_icon(
+            ui.painter(),
+            rect,
+            IconId::ChevronDown,
+            c.text.to_color32(),
+            0.9,
+            m,
+        );
+        return closed;
+    }
     let fill = color.to_color32();
     let fill = if widgets::hovered(ui, &response) {
         widgets::brighter(fill, 1.25)
@@ -399,6 +442,46 @@ pub fn ribbon(
         m,
     );
     closed
+}
+
+/// Rind's look: the `nth` chip from the right along the dock header in `view`, whose editor starts at `editor_top`.
+fn chip(view: Rect, editor_top: f32, nth: usize, m: &Metrics) -> Rect {
+    let (w, h, gap) = (m.u(1.5), m.u(TAB_H), m.u(0.25));
+    let right = view.right() - m.u(0.5) - nth as f32 * (w + gap);
+    let y = editor_top - m.u(HEADER_U) / 2.0 - h / 2.0;
+    Rect::from_min_size(pos2(right - w, y), vec2(w, h))
+}
+
+/// Rind's look: the full-screen chip on the dock header, left of the close chip. `full`: the dock fills the window now.
+/// Returns whether it was tapped.
+pub fn maximise(ui: &mut Ui, (view, editor_top): (Rect, f32), full: bool, cx: &UiCtx) -> bool {
+    if !tokens::styled() {
+        return false;
+    }
+    let (c, m) = (&cx.theme.colors, cx.m);
+    let rect = chip(view, editor_top, 1, m);
+    let response = crate::ui::focus::interact(ui, rect, Id::new("dock full"), Sense::click());
+    let fill = if full {
+        c.accent.to_color32()
+    } else {
+        c.menu_fill.to_color32()
+    };
+    let fill = if widgets::hovered(ui, &response) {
+        widgets::brighter(fill, 1.25)
+    } else {
+        fill
+    };
+    ui.painter()
+        .rect_filled(rect, tokens::radius(m, tokens::RADIUS_M), fill);
+    let tip = if full { "Half screen" } else { "Full screen" };
+    crate::ui::tooltip::tip(ui, rect, tip, None);
+    let ink = if full {
+        c.background.to_color32()
+    } else {
+        c.text.to_color32()
+    };
+    draw_icon(ui.painter(), rect, IconId::Expand, ink, 0.9, m);
+    response.clicked()
 }
 
 /// The playlist height `raw` a drag asks for, shown with the rubber band past `lo` and `hi`.

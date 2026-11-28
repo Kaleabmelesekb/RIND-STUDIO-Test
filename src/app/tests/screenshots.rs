@@ -49,6 +49,14 @@ fn render_screens() {
     rig.app.navigate(Nav::Edit(rig.app.selected_channel));
     shoot(&mut rig, &dir, "4-dock-clip");
 
+    // Full screen, as the dock header's chip does it.
+    rig.app.main_screen.dock = DockTab::Mixer;
+    rig.app.main_screen.dock_full = true;
+    rig.app.main_screen.panel_hidden = true;
+    rig.app.main_screen.split.target = 0.0;
+    shoot(&mut rig, &dir, "6-dock-full");
+    rig.app.main_screen.close_dock();
+
     rig.app.navigate(Nav::Collapse);
     rig.app.main_screen.dock_open = false;
     rig.app.navigate(Nav::Show(View::Mixer));

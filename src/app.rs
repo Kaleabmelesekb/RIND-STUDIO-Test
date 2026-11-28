@@ -2307,7 +2307,10 @@ impl HoneydewApp {
             .frame(egui::Frame::NONE.fill(self.theme.colors.background.to_color32()))
             .show(ctx, |ui| {
                 // The keyboard panel animates to its preferred height (`preferredKbdSize`).
-                let screen = ui.max_rect();
+                // Rind's look has its top bar across the window; the rest lays out under it.
+                let window = ui.max_rect();
+                let bar = window.with_max_y(window.top() + crate::ui::topbar::height(&metrics));
+                let screen = window.with_min_y(bar.bottom());
                 // The hand resize before the layout, so the panel follows the finger in this frame. The rack never
                 // covers the bar; any other overlay but the strip covers everything.
                 let over = |o: &Overlay| !matches!(o, Overlay::Rack(_) | Overlay::KeyboardSettings);
@@ -2391,6 +2394,9 @@ impl HoneydewApp {
                 // The dock (Rind's look) is also open on its own, for the Devices and Mixer tabs.
                 let dock_open = self.main_screen.dock_open && crate::ui::tokens::styled();
                 let docked = editor || dock_open;
+                if !docked && self.main_screen.dock_full {
+                    self.main_screen.close_dock();
+                }
                 let view_rect = app.regions.editor;
                 let split = &mut self.main_screen.split;
                 // A dock opened with no clip starts half way up, the playlist above it.
@@ -2535,13 +2541,29 @@ impl HoneydewApp {
                                     ui,
                                     (view_rect, shown.top()),
                                     &mut self.main_screen.dock,
-                                    name,
+                                    (color.to_color32(), name),
                                     &cx,
                                 );
                                 let shut = matches!(tapped, Some((_, true)));
                                 if shut {
-                                    self.main_screen.dock_open = false;
+                                    self.main_screen.close_dock();
                                     navs.push(Nav::Collapse);
+                                }
+                                // Full screen: the dock over the whole window under the top bar, the keyboard panel
+                                // out of the way; again, back to half.
+                                if split::maximise(
+                                    ui,
+                                    (view_rect, shown.top()),
+                                    self.main_screen.dock_full,
+                                    &cx,
+                                ) {
+                                    let ms = &mut self.main_screen;
+                                    ms.dock_full = !ms.dock_full;
+                                    ms.panel_hidden = ms.dock_full;
+                                    ms.split = split::Split {
+                                        f: ms.split.f,
+                                        target: if ms.dock_full { 0.0 } else { 0.5 },
+                                    };
                                 }
                                 split::shadow(ui.painter(), top, &metrics);
                                 let split = &mut self.main_screen.split;
@@ -2556,7 +2578,7 @@ impl HoneydewApp {
                                     &cx,
                                 ) {
                                     navs.push(Nav::Collapse);
-                                    self.main_screen.dock_open = false;
+                                    self.main_screen.close_dock();
                                     if focus::within(ui.ctx(), egui::Id::new(focus::EDITOR)) {
                                         focus::move_to(ui.ctx(), egui::Id::new(focus::PLAYLIST));
                                     }
@@ -2590,6 +2612,29 @@ impl HoneydewApp {
                 self.main_screen
                     .chrome(ui, &cx, input, &regions, &mut actions);
                 views::drum_editor::after_chrome(&mut self.slots.drum_editor, ui, &mut app);
+                // The top bar (Rind's look): its taps are the transport's, as the bottom bar's were.
+                let sig = app.song.time_sig;
+                let tick = app.snapshot.map_or(0, |s| s.transport_tick);
+                let info = crate::ui::topbar::Info {
+                    title: &app.song.title,
+                    bpm: crate::ui::tempo::transport_bpm_text(input.bpm),
+                    beats: sig.beats_per_bar.max(1),
+                    position: crate::ui::topbar::position_text(
+                        tick,
+                        sig.beats_per_bar,
+                        sig.subdivision,
+                    ),
+                    cpu: self.main_screen.meter.smoothed,
+                    view: self.nav.view,
+                    playing: self.main_screen.playing,
+                    armed: self.main_screen.armed,
+                    saved: !app.files.modified(),
+                };
+                let top = crate::ui::topbar::show(ui, bar, &info, &cx);
+                self.main_screen.playing ^= top.play;
+                self.main_screen.armed ^= top.arm;
+                actions.rewind |= top.rewind;
+                actions.nav = top.nav.or(actions.nav.take());
                 // The corner buttons go over the rack and under the other overlays.
                 let hue = app.song.channels.get(input.selected).map_or(0.0, |c| c.hue);
                 let ink = crate::theme::channel_color(hue, cx.theme).to_color32();

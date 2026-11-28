@@ -592,6 +592,18 @@ pub struct MainScreen {
     pub(crate) dock: crate::ui::split::DockTab,
     /// The dock is open under the playlist, whether or not a clip editor is (its Devices and Mixer tabs need none).
     pub(crate) dock_open: bool,
+    /// The dock fills the window under the top bar, the keyboard panel out of the way (Rind's look).
+    pub(crate) dock_full: bool,
+}
+
+impl MainScreen {
+    /// Closes the dock; one that filled the window gives the keyboard panel back.
+    pub(crate) fn close_dock(&mut self) {
+        self.dock_open = false;
+        if std::mem::take(&mut self.dock_full) {
+            self.panel_hidden = false;
+        }
+    }
 }
 
 /// A track header held past its 300 ms.
@@ -1330,7 +1342,8 @@ impl MainScreen {
             }
         }
 
-        if regions.rack.left() > area.left() + 0.5 / m.ppp() {
+        // Rind's look has the menu on its top bar instead.
+        if regions.rack.left() > area.left() + 0.5 / m.ppp() && !tokens::styled() {
             let d = m.u(PANEL_BUTTON_W);
             let circle = Rect::from_min_size(
                 pos2(screen.right() - m.u(2.1), screen.top() + m.u(0.2)),
@@ -1946,46 +1959,54 @@ impl MainScreen {
         }
 
         // Centre group: REC, REWIND, play, tempo, CONTROL.
-        // REC: a plain arm toggle, hint `Arm recording`. Armed, its icon is in the record colour.
-        let rec = bar_response(ui, Id::new(("transport", "REC")), slots.rec, false);
-        if rec.clicked() {
-            self.armed = !self.armed;
+        // Rind's look has the first four on its top bar ([`crate::ui::topbar`]).
+        if !tokens::styled() {
+            // REC: a plain arm toggle, hint `Arm recording`. Armed, its icon is in the record colour.
+            let rec = bar_response(ui, Id::new(("transport", "REC")), slots.rec, false);
+            if rec.clicked() {
+                self.armed = !self.armed;
+            }
+            let look = BarButton::icon(IconId::Record).caption("REC");
+            paint_bar_button(
+                ui,
+                cx,
+                &rec,
+                slots.rec,
+                look.ink(self.armed.then_some(RECORD_COLOR)),
+            );
+            let armed = self.armed;
+            rec.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, armed, "Arm recording")
+            });
+            let rewind = BarButton::icon(IconId::Rewind).caption("REWIND");
+            actions.rewind |= button(ui, "REWIND", slots.rewind, rewind).clicked();
+            // Play: its icon in a 2 px ring of radius 0.4 b; a stop square while playing.
+            let play = bar_response(ui, Id::new(("transport", "play")), slots.play, false);
+            if play.clicked() {
+                self.playing = !self.playing;
+            }
+            let icon = if self.playing {
+                IconId::Stop
+            } else {
+                IconId::Play
+            };
+            paint_bar_button(ui, cx, &play, slots.play, BarButton::icon(icon).ring());
+            let bpm = BarButton::default().caption("BPM");
+            if button(ui, "BPM", slots.bpm, bpm).clicked() {
+                nav = Some(Nav::Toggle(Overlay::TempoEditor));
+            }
+            let font = m.font_id(FontSize::Pt12);
+            let bpm = transport_bpm_text(input.bpm);
+            let tempo = content_rect(slots.bpm, true, m).center();
+            (ui.painter()).text(tempo, Align2::CENTER_CENTER, bpm, font, text);
         }
-        let look = BarButton::icon(IconId::Record).caption("REC");
-        paint_bar_button(
-            ui,
-            cx,
-            &rec,
-            slots.rec,
-            look.ink(self.armed.then_some(RECORD_COLOR)),
-        );
-        let armed = self.armed;
-        rec.widget_info(|| {
-            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, armed, "Arm recording")
-        });
-        let rewind = BarButton::icon(IconId::Rewind).caption("REWIND");
-        actions.rewind |= button(ui, "REWIND", slots.rewind, rewind).clicked();
-        // Play: its icon in a 2 px ring of radius 0.4 b; a stop square while playing.
-        let play = bar_response(ui, Id::new(("transport", "play")), slots.play, false);
-        if play.clicked() {
-            self.playing = !self.playing;
-        }
-        let icon = if self.playing {
-            IconId::Stop
-        } else {
-            IconId::Play
-        };
-        paint_bar_button(ui, cx, &play, slots.play, BarButton::icon(icon).ring());
-        let bpm = BarButton::default().caption("BPM");
-        if button(ui, "BPM", slots.bpm, bpm).clicked() {
-            nav = Some(Nav::Toggle(Overlay::TempoEditor));
-        }
-        let font = m.font_id(FontSize::Pt12);
-        let bpm = transport_bpm_text(input.bpm);
-        let tempo = content_rect(slots.bpm, true, m).center();
-        (ui.painter()).text(tempo, Align2::CENTER_CENTER, bpm, font, text);
         let control = BarButton::icon(IconId::Knob).caption("CONTROL");
-        if button(ui, "CONTROL", slots.control, control).clicked() {
+        let control_slot = if tokens::styled() {
+            slots.play
+        } else {
+            slots.control
+        };
+        if button(ui, "CONTROL", control_slot, control).clicked() {
             nav = Some(Nav::Toggle(Overlay::CtrlMenu));
         }
 
