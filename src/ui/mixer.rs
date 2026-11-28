@@ -30,7 +30,6 @@ use crate::midi::links;
 use crate::params::{CHANNEL_PARAMS, Fmt, Sign};
 use crate::song::{AutomationTarget, ChannelKind, Song};
 use crate::theme::{DISABLED_ALPHA, RECORD_COLOR, channel_color};
-use crate::ui::UiCtx;
 use crate::ui::ctrl_menu::Touch;
 use crate::ui::fine_tune;
 use crate::ui::layout::{Node, NodeId, Size, layout};
@@ -39,6 +38,7 @@ use crate::ui::mini_mixer;
 use crate::ui::peak_hold::PeakHold;
 use crate::ui::scroller::{self, Axis, Scroller, X, Zones};
 use crate::ui::widgets::{self, Button, Control, ParamMenu, Pill};
+use crate::ui::{UiCtx, tokens};
 
 /// Strip width in U, which is also the scroll unit (the wheel's step).
 pub const STRIP_W: f32 = 4.0;
@@ -257,8 +257,13 @@ pub fn show(
             .apply(f64::from(20.0 * peak.log10()))
     });
 
-    ui.painter()
-        .rect_filled(rect, 0.0, colors.module_fill.to_color32());
+    // Rind's look: the strips are cards on the window's own ground.
+    let ground = if tokens::styled() {
+        colors.background
+    } else {
+        colors.module_fill
+    };
+    ui.painter().rect_filled(rect, 0.0, ground.to_color32());
     let mut ui = ui.new_child(UiBuilder::new().max_rect(rect));
     ui.set_clip_rect(rect.intersect(ui.clip_rect()));
     let mut changes = Vec::new();
@@ -277,7 +282,12 @@ pub fn show(
         let name = channel.name.as_str();
         let links = links::links(&channel.file.cc_links);
         let params = &mut channel.params.0;
-        let placed = place_strip(strip * ppp, m.u_px(), master);
+        let body = if tokens::styled() {
+            card(ui.painter(), strip, color, state.selected == Some(i), cx)
+        } else {
+            strip
+        };
+        let placed = place_strip(body * ppp, m.u_px(), master);
         // A tap on the strip that no control is under (the four controls' ids are 0 ..= 3).
         if let Some(p) = tap
             && strip.contains(p)
@@ -321,6 +331,8 @@ pub fn show(
                     let ink = if master && state.peak.clipped {
                         ui.painter().rect_filled(r, 0.0, RECORD_COLOR.to_color32());
                         colors.background.to_color32()
+                    } else if tokens::styled() {
+                        colors.text.to_color32()
                     } else {
                         color
                     };
@@ -420,6 +432,43 @@ pub fn show(
         state.covered,
     );
     changes
+}
+
+/// Rind's look: the strip `strip`'s card, a rounded panel with a bar of the channel's `color` along its top (a border
+/// in the accent while `selected`), and the rect the strip's controls lay out in, inside it.
+fn card(
+    painter: &eframe::egui::Painter,
+    strip: Rect,
+    color: Color32,
+    selected: bool,
+    cx: &UiCtx,
+) -> Rect {
+    let (m, c) = (cx.m, &cx.theme.colors);
+    let outer = strip.shrink2(vec2(m.u(0.09), m.u(0.1)));
+    let radius = tokens::radius(m, tokens::RADIUS_L);
+    painter.rect_filled(outer, radius, c.control_fill.to_color32());
+    let line = if selected {
+        c.accent.to_color32()
+    } else {
+        Color32::from_white_alpha(18)
+    };
+    let width = if selected { 2.0 } else { 1.0 } / m.ppp();
+    painter.rect_stroke(
+        outer,
+        radius,
+        eframe::egui::Stroke::new(width, line),
+        eframe::egui::StrokeKind::Inside,
+    );
+    let pad = m.u(0.4);
+    let bar = Rect::from_min_size(
+        outer.min + vec2(pad, m.u(0.28)),
+        vec2(outer.width() - 2.0 * pad, m.u(0.15)),
+    );
+    painter.rect_filled(bar, m.u(0.075), color);
+    Rect::from_min_max(
+        pos2(outer.left() + m.u(0.1), bar.bottom() + m.u(0.18)),
+        pos2(outer.right() - m.u(0.1), outer.bottom() - m.u(0.12)),
+    )
 }
 
 /// A Solo value that solos its channel: the mix rule's > 0.5.
