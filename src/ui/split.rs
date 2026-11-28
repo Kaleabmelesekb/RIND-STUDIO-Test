@@ -25,7 +25,7 @@ use eframe::egui::{Color32, CornerRadius, Id, Painter, Rect, Sense, Stroke, Ui, 
 use crate::icons::{IconId, draw_icon};
 use crate::metrics::{FontSize, Metrics};
 use crate::theme::Rgba;
-use crate::ui::main_screen::CLEAR_U;
+use crate::ui::main_screen::{CLEAR_U, CORNER_W};
 use crate::ui::timeline::ruler_h;
 use crate::ui::{UiCtx, step_seq, tokens, widgets};
 
@@ -447,7 +447,8 @@ pub fn ribbon(
 /// Rind's look: the `nth` chip from the right along the dock header in `view`, whose editor starts at `editor_top`.
 fn chip(view: Rect, editor_top: f32, nth: usize, m: &Metrics) -> Rect {
     let (w, h, gap) = (m.u(1.5), m.u(TAB_H), m.u(0.25));
-    let right = view.right() - m.u(0.5) - nth as f32 * (w + gap);
+    // Clear of the rack tab's column along the window's right edge.
+    let right = view.right() - m.u(CORNER_W + 0.3) - nth as f32 * (w + gap);
     let y = editor_top - m.u(HEADER_U) / 2.0 - h / 2.0;
     Rect::from_min_size(pos2(right - w, y), vec2(w, h))
 }
