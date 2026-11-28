@@ -40,6 +40,8 @@ pub mod ctrl_menu;
 pub mod keyboard_settings;
 #[cfg(test)]
 mod offscreen;
+#[cfg(test)]
+pub(crate) mod screenshot;
 pub mod tempo;
 pub mod transport_extras;
 // The keyboard-area sample row.
@@ -334,6 +336,7 @@ pub mod search_bar;
 // Desktop tooltips.
 pub mod tokens;
 pub mod tooltip;
+pub mod topbar;
 // Audio files dragged onto the playlist: the drop curtain, the drop target, the browsers' in-app drag.
 pub mod file_drag;
 // The insert menu (`New Clip`, `Paste`) and its cursor.

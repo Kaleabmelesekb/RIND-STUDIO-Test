@@ -3418,6 +3418,22 @@ fn input_row(ui: &mut Ui, cx: &UiCtx, r: &InputRow) -> InputClicks {
 fn add_row(ui: &Ui, cx: &UiCtx, row: Rect, text: &str, ink: Color32, hole: Option<Color32>) {
     let m = cx.m;
     let painter = ui.painter();
+    // Rind's look: the amber plus in a dashed outline, as an empty slot in the chain.
+    let ink = if crate::ui::tokens::styled() {
+        let (edge, w) = (row.shrink(m.u(0.15)), 1.5 / m.ppp());
+        let outline = [
+            edge.left_top(),
+            edge.right_top(),
+            edge.right_bottom(),
+            edge.left_bottom(),
+            edge.left_top(),
+        ];
+        let line = Stroke::new(w, Color32::from_white_alpha(46));
+        painter.extend(eframe::egui::Shape::dashed_line(&outline, line, 7.0, 5.0));
+        cx.theme.colors.accent.to_color32()
+    } else {
+        ink
+    };
     let galley = painter.layout_no_wrap(text.to_owned(), m.font_id(FontSize::Pt10), ink);
     let r = 0.4 * row.height();
     let left = row.center().x - (2.0 * r + m.u(0.5) + galley.size().x) / 2.0;

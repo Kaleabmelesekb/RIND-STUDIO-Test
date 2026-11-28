@@ -177,6 +177,15 @@ const ARROW_MIX: f32 = 0.7;
 const HOVER: f32 = 1.05;
 /// Clip boxes have sharp corners, no radius.
 pub(crate) const CORNER: f32 = 0.0;
+
+/// A clip box's corner radius: square in the tests, rounded in Rind's look.
+fn corner(m: &Metrics) -> f32 {
+    if crate::ui::tokens::styled() {
+        m.u(0.2)
+    } else {
+        m.u(CORNER)
+    }
+}
 /// The selection fill: `text` at α 0.15 + 0.05·cos(2π·p), p advancing this much a drawn frame (an 80-frame cycle).
 const PULSE: [f32; 3] = [0.15, 0.05, 0.0125];
 /// The handles' pop-in: a ← 0.6·a per frame.
@@ -652,7 +661,7 @@ impl Clips {
                     draw(&lifted);
                     let text = app.cx.theme.colors.text.to_color32();
                     let stroke = Stroke::new(2.0 / m.ppp(), text);
-                    lifted.rect_stroke(clip_box(rect, m), m.u(CORNER), stroke, StrokeKind::Inside);
+                    lifted.rect_stroke(clip_box(rect, m), corner(m), stroke, StrokeKind::Inside);
                 }
             }
             let response = ui.interact(
@@ -707,7 +716,7 @@ impl Clips {
         // and places the floating row.
         let selection = selection_box(app.song, &self.targets(), rows, axis, 1.0 / m.ppp(), show);
         let sbox = selection.filter(|_| self.marquee.is_none());
-        paint_pulse(&painter, &app.cx, sbox, m.u(CORNER), &mut self.pulse);
+        paint_pulse(&painter, &app.cx, sbox, corner(m), &mut self.pulse);
         // A touch-down in the group's frame acts on the group whole; in a quiet group's, only one on its clips.
         let frame = selection.filter(|_| !self.group.is_empty());
         let grouped = |on| matches!(on, Target::Clip(r, _) if self.group.contains(&r));
@@ -2206,7 +2215,7 @@ fn paint_clip(
     let (bg, text) = (theme.colors.background, theme.colors.text);
     let a = theme.options.playlist_track_background_transparency;
     let alpha = |c: Rgba, a: f32| Rgba { a, ..c }.to_color32();
-    let r = m.u(CORNER);
+    let r = corner(m);
     if look.current {
         let (lit, lit_r, lit_a) = current_frame(cx, b, look.dimmed);
         painter.rect_filled(lit, lit_r, bg.to_color32());
@@ -2216,7 +2225,23 @@ fn paint_clip(
     let color = channel_color(channel.hue, theme);
     let body = painter.with_clip_rect(painter.clip_rect().intersect(b));
     body.rect_filled(b, r, alpha(color, a));
-    let (content, stops) = tint(theme, color);
+    let (mut content, stops) = tint(theme, color);
+    if crate::ui::tokens::styled() {
+        // Rind's look: a title strip in the channel colour across the clip's top, its name in the dark.
+        let strip = Rect::from_x_y_ranges(
+            b.x_range(),
+            b.top()..=(b.top() + m.u(NAME_H)).min(b.bottom()),
+        );
+        let top = r as u8;
+        let round = egui::CornerRadius {
+            nw: top,
+            ne: top,
+            sw: 0,
+            se: 0,
+        };
+        body.rect_filled(strip, round, color.to_color32());
+        content = bg;
+    }
     let left = (b.left() + NAME_IN_PX * px).max(painter.clip_rect().left());
     let name = Rect::from_x_y_ranges(
         left..=b.right() - NAME_END_PX * px,
@@ -2356,7 +2381,7 @@ fn current_frame(cx: &UiCtx, b: Rect, dimmed: bool) -> (Rect, f32, f32) {
     let g = 1.5 * cx.m.t();
     let a = cx.theme.options.playlist_track_background_transparency;
     let a = if dimmed { 0.25 * a } else { a }.clamp(0.0, 1.0);
-    (b.expand(g), cx.m.u(CORNER) + g, a)
+    (b.expand(g), corner(cx.m) + g, a)
 }
 
 /// The current clip's outline, drawn after every row and clip so it lies over its neighbours: F's rounded edge
@@ -2398,7 +2423,7 @@ fn paint_take(painter: &Painter, cx: &UiCtx, channel: &Channel, rect: Rect) {
     let (b, px) = (clip_box(rect, cx.m), 1.0 / cx.m.ppp());
     let color = channel_color(channel.hue, cx.theme);
     let (content, _) = tint(cx.theme, color);
-    let r = cx.m.u(CORNER);
+    let r = corner(cx.m);
     painter.rect_filled(b.shrink2(vec2(0.0, px)), r, color.to_color32());
     painter.rect_filled(b.shrink2(vec2(0.0, 3.0 * px)), r, content.to_color32());
 }
