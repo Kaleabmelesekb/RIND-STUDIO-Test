@@ -57,6 +57,27 @@ fn render_screens() {
     shoot(&mut rig, &dir, "6-dock-full");
     rig.app.main_screen.close_dock();
 
+    // A synth's devices, the dock half way up.
+    let synth = rig
+        .app
+        .song
+        .channels
+        .iter()
+        .position(|c| c.name == "Glass Tines")
+        .expect("the demo's synth");
+    rig.app.selected_channel = synth;
+    rig.app.main_screen.dock = DockTab::Devices;
+    rig.app.main_screen.dock_open = true;
+    rig.app.main_screen.panel_hidden = false;
+    rig.app.main_screen.dock_full = false;
+    rig.app.main_screen.split.target = 0.5;
+    shoot(&mut rig, &dir, "7-devices-synth");
+    rig.app.main_screen.dock_full = true;
+    rig.app.main_screen.panel_hidden = true;
+    rig.app.main_screen.split.target = 0.0;
+    shoot(&mut rig, &dir, "8-devices-synth-full");
+    rig.app.main_screen.close_dock();
+
     rig.app.navigate(Nav::Collapse);
     rig.app.main_screen.dock_open = false;
     rig.app.navigate(Nav::Show(View::Mixer));
