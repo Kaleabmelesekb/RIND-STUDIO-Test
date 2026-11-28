@@ -350,7 +350,7 @@ pub fn show(
                     }
                     let hold = state.holds.entry(id_of_channel).or_default();
                     hold.feed(peaks, dt);
-                    if !cfg!(test) {
+                    if crate::ui::tokens::styled() {
                         for mark in hold_marks(r, hold.held(), m) {
                             ui.painter()
                                 .rect_filled(mark, 0.0, Color32::from_white_alpha(215));

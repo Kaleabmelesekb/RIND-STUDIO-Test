@@ -68,7 +68,7 @@ pub fn show(state: &mut State, ui: &mut egui::Ui, app: &mut AppCtx, channel: usi
     roll.snap.size = app.settings.grid_size;
     // The tool panel down the left, in the running app and a window wide enough to leave the roll room.
     let mut editor = app.regions.editor;
-    if !cfg!(test) && editor.width() >= app.cx.m.u(TOOLS_MIN_EDITOR_W) {
+    if crate::ui::tokens::styled() && editor.width() >= app.cx.m.u(TOOLS_MIN_EDITOR_W) {
         let width = roll.tools_width(app.cx.m);
         let tools = editor.with_max_x(editor.left() + width);
         roll.tool_panel(ui, tools, &app.cx, app.song, app.covered);

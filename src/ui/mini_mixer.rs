@@ -119,7 +119,7 @@ pub fn parts(kind: RowKind, row: Rect, expanded: bool, m: &Metrics) -> Vec<(Node
         ]),
         // The running app, as Ableton's track header: the name takes the room after the icon, and Pan, the level, Mute
         // and Solo sit at the right edge (the unit tests keep the first order).
-        _ if !cfg!(test) => {
+        _ if crate::ui::tokens::styled() => {
             let strip = |id, w| fixed(id, w).visible(expanded && kind == RowKind::Primary);
             Node::hstack([
                 Node::leaf(HEADER),
@@ -231,7 +231,7 @@ pub fn show(
             _ => c.module_fill,
         };
         // Live's track header: the track's own colour behind dark type and controls (the tests keep the dark row).
-        let live = !cfg!(test) && kind != RowKind::Sub;
+        let live = crate::ui::tokens::styled() && kind != RowKind::Sub;
         let face = if live { LIVE_INK } else { ink };
         let fill = if live {
             fill.to_color32().lerp_to_gamma(ink, LIVE_TINT)
@@ -329,7 +329,7 @@ pub fn show(
             );
             continue;
         }
-        if cfg!(test) {
+        if !crate::ui::tokens::styled() {
             let label = rect.shrink2(vec2(m.u(LABEL_INSET), m.t()));
             widgets::truncated(&painter, label, Align2::RIGHT_TOP, name, font, ink, 5);
         } else if let Some(&(_, head)) = placed.iter().find(|p| p.0 == HEADER) {

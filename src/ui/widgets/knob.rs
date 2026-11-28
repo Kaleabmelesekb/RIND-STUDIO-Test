@@ -16,12 +16,8 @@ pub(super) const WASH: f32 = 0.05;
 /// Line width of the graph knob's curve, in device pixels.
 const GRAPH_LINE_PX: f32 = 4.0;
 
-/// Whether knobs are drawn the Lemon Studio way (a dark disc in a track ring with the value as a lemon arc, see
-/// [`lemon_dial`]) rather than as the FL ring and dot. On in the app, off in the tests, which pin the ring's geometry.
-const LEMON_KNOBS: bool = !cfg!(test);
-
 /// Lemon's brand colour (its `MAIN`): the value arc.
-const LEMON: Color32 = Color32::from_rgb(0xFF, 0xE0, 0x66);
+const LEMON: Color32 = Color32::from_rgb(0xF5, 0xA5, 0x24);
 /// The unlit track ring, and the pointer.
 const LEMON_TRACK: Color32 = Color32::from_rgb(0x1D, 0x1D, 0x1D);
 const LEMON_POINTER: Color32 = Color32::from_rgb(0xE6, 0xE6, 0xE6);
@@ -78,7 +74,7 @@ fn dial(ui: &Ui, cx: &UiCtx, c: &Control, response: &Response, v: f32) -> (Pos2,
     let lit = touched || hovered(ui, response);
     let swell = pulse(ui, c.id, touched, c.rect.height() * m.ppp());
     let center = body.center();
-    if LEMON_KNOBS {
+    if crate::ui::tokens::styled() {
         let r = lemon_dial(painter, center, diameter(body) * swell, v, c.bipolar, lit);
         return (center, r);
     }

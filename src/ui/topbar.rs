@@ -121,21 +121,11 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     } else {
         info.title
     };
-    let t = painter.text(
-        pos2(x, cy - m.u(0.17)),
-        Align2::LEFT_CENTER,
-        title,
-        font.clone(),
-        text,
-    );
-    painter.text(
-        pos2(x, cy + m.u(0.28)),
-        Align2::LEFT_CENTER,
-        if info.saved { "Saved" } else { "Edited" },
-        m.font_id(FontSize::Pt8),
-        if info.saved { dim } else { accent },
-    );
-    x = t.right().max(x + m.u(3.0)) + gap * 2.0;
+    let t = painter.text(pos2(x, cy), Align2::LEFT_CENTER, title, font.clone(), text);
+    // A dot after the name: green while saved, the accent with changes.
+    let dot = pos2(t.right() + m.u(0.45), cy);
+    painter.circle_filled(dot, m.u(0.12), if info.saved { PLAY_GREEN } else { accent });
+    x = dot.x + m.u(0.12) + gap * 2.0;
 
     // The transport: rewind, play, record.
     let rewind = tile_at(x, side);

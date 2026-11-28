@@ -2556,7 +2556,13 @@ fn paint_track_rows(
             false => c.control_fill,
         };
         let from = lane.left().max(axis.x(0.0));
-        painter.rect_filled(lane.with_min_x(from), 0.0, fill.to_color32());
+        // Rind's look: the lanes are rounded, with a little air between them.
+        let body = if tokens::styled() {
+            lane.with_min_x(from).shrink2(vec2(0.0, m.u(0.05)))
+        } else {
+            lane.with_min_x(from)
+        };
+        painter.rect_filled(body, tokens::radius(m, tokens::RADIUS_S), fill.to_color32());
         for &(x, w) in &lines {
             let line = Rect::from_x_y_ranges(x..=x + w, lane.y_range());
             grid_painter.rect_filled(line, 0.0, bg);
