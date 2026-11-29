@@ -2029,10 +2029,14 @@ impl MainScreen {
 
         // Right: Undo and Redo always, greyed and deaf while there is nothing to step; the meters; ↘.
         let (can_undo, can_redo) = input.history;
+        // (Rind's look has them on the left rail.)
         for (slot, name, icon, can, step) in [
             (slots.undo, "Undo", IconId::Undo, can_undo, Step::Undo),
             (slots.redo, "Redo", IconId::Redo, can_redo, Step::Redo),
-        ] {
+        ]
+        .into_iter()
+        .filter(|_| !tokens::styled())
+        {
             if button(ui, name, slot, BarButton::icon(icon).enabled(can)).clicked() {
                 actions.step = Some(step);
             }

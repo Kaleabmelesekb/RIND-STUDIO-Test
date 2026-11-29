@@ -14,8 +14,8 @@ use crate::ui::clips::{self, ClipRef};
 use crate::ui::views::AppCtx;
 use crate::ui::{UiCtx, focus, tokens, widgets};
 
-/// The panel's width, in U (about 300 px at 32 px a U).
-pub const WIDTH_U: f32 = 9.4;
+/// The panel's width, in U (about 270 px at 32 px a U).
+pub const WIDTH_U: f32 = 8.4;
 /// The editor's width, in U, under which there is no room for the panel beside it.
 pub const MIN_EDITOR_U: f32 = 24.0;
 /// A chip's height, in U: over 40 points, so a finger hits it.
@@ -283,24 +283,10 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef) -> bool {
                         ),
                     ],
                 );
-                let line = row(ui, m.u(0.8));
-                heading(ui.painter(), line, "NOTES", &look, m);
+                // The roll's own tool panel has the rest of the note edits (Reverse, Legato, ...).
                 chips(
                     ui,
                     "n1",
-                    &[
-                        (
-                            "Reverse".to_owned(),
-                            Op::Note(NoteOp::Reverse),
-                            false,
-                            notes,
-                        ),
-                        ("Legato".to_owned(), Op::Note(NoteOp::Legato), false, notes),
-                    ],
-                );
-                chips(
-                    ui,
-                    "n2",
                     &[(
                         "Quantize 1/16".to_owned(),
                         Op::Note(NoteOp::Quantize),
