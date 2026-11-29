@@ -337,6 +337,8 @@ pub mod search_bar;
 pub mod tokens;
 pub mod tooltip;
 pub mod topbar;
+// The clip inspector beside the dock's clip editor.
+pub mod inspector;
 // Audio files dragged onto the playlist: the drop curtain, the drop target, the browsers' in-app drag.
 pub mod file_drag;
 // The insert menu (`New Clip`, `Paste`) and its cursor.

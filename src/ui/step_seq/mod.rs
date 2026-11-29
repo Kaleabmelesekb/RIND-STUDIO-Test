@@ -135,7 +135,7 @@ use crate::ui::region::{self, RegionOp, TimeRange};
 use crate::ui::scroller::{self, Axis, Scroller, X, Y, Zones};
 use crate::ui::timeline::{self, KnobGesture, PlayheadKnob, RangeRuler, RangeSelect};
 use crate::ui::widgets::{Control, ParamMenu, h_slider, pulse_growth};
-use crate::ui::{UiCtx, pinch_press, primary_down_live};
+use crate::ui::{UiCtx, pinch_press, primary_down_live, tokens};
 use ruler::BEAT;
 
 // Sizes in U.
@@ -615,6 +615,8 @@ struct RowLook<'a> {
     prop: Prop,
     t: f32,
     now: f64,
+    /// The hits' corner radius (Rind's look; 0 otherwise).
+    round: f32,
 }
 
 /// The pop-in's a `elapsed` seconds after a new hit first showed: 1, then times `rate` per 60 Hz frame, 0 once under
@@ -716,7 +718,16 @@ pub(crate) fn row_headers(
         if selected {
             *press = response.is_pointer_button_down_on();
             let grow = header_pulse(ui, id, *press);
-            painter.rect_filled(header.expand(grow / 2.0 / l.ppp), 0.0, ink);
+            let face = header.expand(grow / 2.0 / l.ppp);
+            if tokens::styled() {
+                // Rind's look: a raised face with the channel colour as a stripe, not a solid block.
+                let round = tokens::radius(m, tokens::RADIUS_S);
+                painter.rect_filled(face, round, colors.menu_fill.to_color32());
+                let stripe = Rect::from_min_size(face.min, vec2(m.u(0.18), face.height()));
+                painter.rect_filled(stripe, round, ink);
+            } else {
+                painter.rect_filled(face, 0.0, ink);
+            }
         }
         let fallback;
         let (name, sample) = if row < pads.count() {
@@ -725,7 +736,11 @@ pub(crate) fn row_headers(
             fallback = format!("Pad {}", row + 1);
             (fallback.as_str(), "")
         };
-        let color = if selected { module_fill } else { ink };
+        let color = match (selected, tokens::styled()) {
+            (true, true) => colors.text.to_color32(),
+            (true, false) => module_fill,
+            _ => ink,
+        };
         // The drum mixer strip's header lines, kept to the header.
         let clip = painter.with_clip_rect(header);
         header_names(&clip, m, header, name, sample, color);
@@ -994,6 +1009,7 @@ impl StepSeqView {
             prop,
             t: m.t(),
             now,
+            round: tokens::radius(m, tokens::RADIUS_S),
         };
         // While the current row's header is held, that row goes last: its band in `background`, then its cells and
         // hits, all grown by the header's press growth (in height only, so the steps keep their gaps).
@@ -1272,7 +1288,8 @@ impl StepSeqView {
             let selected = self.selection.contains(&at);
             let value = look.prop.get(&e).unwrap_or(0);
             let fill = hit_color(&look.tints, look.prop, value, selected);
-            painter.rect_filled(hit, 0.0, fill.lerp_to_gamma(look.text, a));
+            let round = look.round.min(hit.height() / 2.0);
+            painter.rect_filled(hit, round, fill.lerp_to_gamma(look.text, a));
             let repeat = match e {
                 Event::Drum { repeat, .. } => repeat,
                 _ => 0,
