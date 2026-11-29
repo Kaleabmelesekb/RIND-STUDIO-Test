@@ -12,7 +12,7 @@
 use eframe::egui::{Color32, Id, Painter, Rect, Sense, Stroke, Ui, Vec2};
 
 use crate::icons::{IconId, draw_icon};
-use crate::ui::{UiCtx, gesture};
+use crate::ui::{UiCtx, gesture, tokens};
 
 /// The icon's size factor.
 const ICON: f32 = 0.6;
@@ -44,6 +44,20 @@ pub fn snap_button(
 
 /// Paints the Snap button in `cell`: icon 15 in `ink` while `on`, else icon 79 in `menuFill`, in a ring of its colour.
 pub fn paint_snap_button(painter: &Painter, cell: Rect, (on, ink): (bool, Color32), cx: &UiCtx) {
+    if tokens::styled() {
+        // Rind's look: a rounded tile, lit in the accent while Snap is on.
+        let c = &cx.theme.colors;
+        let tile = cell.shrink(cx.m.u(0.22));
+        let (fill, ink) = if on {
+            (c.accent.to_color32(), c.background.to_color32())
+        } else {
+            (c.module_fill.to_color32(), c.text.to_color32().gamma_multiply(0.55))
+        };
+        painter.rect_filled(tile, tokens::radius(cx.m, tokens::RADIUS_S), fill);
+        let icon = if on { IconId::Snap } else { IconId::SnapOff };
+        draw_icon(painter, tile, icon, ink, ICON, cx.m);
+        return;
+    }
     let (icon, ink) = if on {
         (IconId::Snap, ink)
     } else {
