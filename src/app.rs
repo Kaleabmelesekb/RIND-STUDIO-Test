@@ -2318,6 +2318,8 @@ impl HoneydewApp {
                     && !std::mem::replace(&mut self.main_screen.seeded, true)
                 {
                     self.main_screen.panel_hidden = true;
+                    // And the track headers open, with their names.
+                    self.main_screen.column = (1.0, 1.0);
                 }
                 // The hand resize before the layout, so the panel follows the finger in this frame. The rack never
                 // covers the bar; any other overlay but the strip covers everything.

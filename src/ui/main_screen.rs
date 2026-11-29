@@ -1181,7 +1181,9 @@ impl MainScreen {
 
     /// The header column's width: 1.5 U + c·12 U.
     fn header_w(&self, m: &Metrics) -> f32 {
-        m.u(HEADER_W + HEADER_GROW * self.column.0)
+        // Rind's look: a name and the M and S chips, not Lemon's wide strip of controls.
+        let grow = if tokens::styled() { 5.4 } else { HEADER_GROW };
+        m.u(HEADER_W + grow * self.column.0)
     }
 
     /// The ruler's gestures over `strip` ([`RangeSelect`]) in song ticks on the Snap `grid` (whole ticks with Snap

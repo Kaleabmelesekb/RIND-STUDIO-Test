@@ -120,13 +120,12 @@ pub fn parts(kind: RowKind, row: Rect, expanded: bool, m: &Metrics) -> Vec<(Node
         // The running app, as Ableton's track header: the name takes the room after the icon, and Pan, the level, Mute
         // and Solo sit at the right edge (the unit tests keep the first order).
         _ if crate::ui::tokens::styled() => {
+            // Rind's look: the name, then the M and S chips (pan and level are the mixer's).
             let strip = |id, w| fixed(id, w).visible(expanded && kind == RowKind::Primary);
             Node::hstack([
                 Node::leaf(HEADER),
-                fixed(PAN, 2.25),
-                fixed(LEVEL, 4.75),
-                strip(MUTE, 1.25),
-                strip(SOLO, 1.25).mr(END_MARGIN),
+                strip(MUTE, 1.2),
+                strip(SOLO, 1.2).mr(END_MARGIN),
                 fixed(UNSOLO, 2.5)
                     .visible(expanded && kind == RowKind::Master)
                     .mr(END_MARGIN),
