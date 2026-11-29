@@ -10,24 +10,24 @@ use crate::ui::views::{MenuTab, Nav, Overlay, View};
 use crate::ui::{UiCtx, focus, tokens, widgets};
 
 /// The bar's height, in U.
-const BAR_U: f32 = 1.5;
+const BAR_U: f32 = 1.75;
 /// A tile's side and a pill's height, in U; the radius of a tile.
-const TILE_U: f32 = 1.06;
-const PLAY_W_U: f32 = 1.4;
+const TILE_U: f32 = 1.3;
+const PLAY_W_U: f32 = 1.7;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
 const REC_RED: Color32 = Color32::from_rgb(0xFF, 0x5B, 0x5B);
 const WARN: Color32 = Color32::from_rgb(0xF2, 0xD1, 0x4B);
 
-/// The bar's height: 1.5 U in the running app, none in the unit tests.
+/// The bar's height: 1.75 U in the running app, none in the unit tests.
 pub fn height(m: &Metrics) -> f32 {
     if tokens::styled() { m.u(BAR_U) } else { 0.0 }
 }
 
 /// The left rail's width, in U.
-const RAIL_U: f32 = 1.5;
+const RAIL_U: f32 = 1.75;
 
-/// The rail's width: 1.5 U in the running app, none in the unit tests.
+/// The rail's width: 1.75 U in the running app, none in the unit tests.
 pub fn rail_width(m: &Metrics) -> f32 {
     if tokens::styled() { m.u(RAIL_U) } else { 0.0 }
 }
@@ -308,7 +308,7 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
 
     // Right: the tabs, then the CPU.
     let tabs = [("Arrange", false), ("Mixer", true)];
-    let tab_w = m.u(3.3);
+    let tab_w = m.u(3.0);
     let seg_pad = m.u(0.1);
     let seg_w = tab_w * tabs.len() as f32 + 2.0 * seg_pad;
     let seg_h = side;
