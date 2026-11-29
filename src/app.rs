@@ -2310,7 +2310,15 @@ impl HoneydewApp {
                 // Rind's look has its top bar across the window; the rest lays out under it.
                 let window = ui.max_rect();
                 let bar = window.with_max_y(window.top() + crate::ui::topbar::height(&metrics));
-                let screen = window.with_min_y(bar.bottom());
+                let below = window.with_min_y(bar.bottom());
+                let rail = below.with_max_x(below.left() + crate::ui::topbar::rail_width(&metrics));
+                let screen = below.with_min_x(rail.right());
+                // Rind's look starts with the keyboard put away; the rail's tile brings it.
+                if crate::ui::tokens::styled()
+                    && !std::mem::replace(&mut self.main_screen.seeded, true)
+                {
+                    self.main_screen.panel_hidden = true;
+                }
                 // The hand resize before the layout, so the panel follows the finger in this frame. The rack never
                 // covers the bar; any other overlay but the strip covers everything.
                 let over = |o: &Overlay| !matches!(o, Overlay::Rack(_) | Overlay::KeyboardSettings);
@@ -2559,7 +2567,7 @@ impl HoneydewApp {
                                 ) {
                                     let ms = &mut self.main_screen;
                                     ms.dock_full = !ms.dock_full;
-                                    ms.panel_hidden = ms.dock_full;
+                                    ms.panel_hidden = true;
                                     ms.split = split::Split {
                                         f: ms.split.f,
                                         target: if ms.dock_full { 0.0 } else { 0.5 },
@@ -2630,6 +2638,34 @@ impl HoneydewApp {
                     armed: self.main_screen.armed,
                     saved: !app.files.modified(),
                 };
+                let (can_undo, can_redo) = input.history;
+                let side = crate::ui::topbar::rail(
+                    ui,
+                    rail,
+                    &crate::ui::topbar::RailInfo {
+                        keys: !self.main_screen.panel_hidden,
+                        rack_open: self
+                            .nav
+                            .overlays
+                            .iter()
+                            .any(|o| matches!(o, Overlay::Rack(_))),
+                        can_undo,
+                        can_redo,
+                    },
+                    &cx,
+                );
+                self.main_screen.panel_hidden ^= side.keys;
+                if side.add {
+                    self.main_screen.open_add_channel();
+                }
+                if side.undo {
+                    actions.step = Some(Step::Undo);
+                } else if side.redo {
+                    actions.step = Some(Step::Redo);
+                }
+                if side.rack {
+                    actions.nav = Some(Nav::Toggle(Overlay::Rack(self.selected_channel)));
+                }
                 let top = crate::ui::topbar::show(ui, bar, &info, &cx);
                 self.main_screen.playing ^= top.play;
                 self.main_screen.armed ^= top.arm;
