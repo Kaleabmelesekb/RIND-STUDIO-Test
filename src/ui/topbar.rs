@@ -137,6 +137,10 @@ pub struct Info<'a> {
     pub playing: bool,
     pub armed: bool,
     pub saved: bool,
+    /// The song has a play loop.
+    pub looping: bool,
+    /// The metronome clicks.
+    pub click: bool,
 }
 
 /// What was tapped.
@@ -145,6 +149,10 @@ pub struct Out {
     pub play: bool,
     pub arm: bool,
     pub rewind: bool,
+    /// The loop tile was tapped.
+    pub loop_toggle: bool,
+    /// The metronome tile was tapped.
+    pub click_toggle: bool,
     pub nav: Option<Nav>,
 }
 
@@ -251,7 +259,25 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     let ink = if info.armed { REC_RED } else { text };
     draw_icon(&painter, rec, IconId::Record, ink, 0.9, m);
     out.arm = r.clicked();
-    x = rec.right() + gap * 2.0;
+    x = rec.right() + gap;
+    let looped = tile_at(x, side);
+    let r = focus::interact(ui, looped, Id::new("top loop"), Sense::click());
+    let fill = if info.looping { accent } else { raised };
+    round(&painter, looped, hover(ui, &r, fill), 0.28);
+    let ink = if info.looping { ink_on_accent } else { text };
+    draw_icon(&painter, looped, IconId::Loop, ink, 0.9, m);
+    crate::ui::tooltip::tip(ui, looped, "Loop four bars from the playhead", None);
+    out.loop_toggle = r.clicked();
+    x = looped.right() + gap;
+    let click = tile_at(x, side);
+    let r = focus::interact(ui, click, Id::new("top click"), Sense::click());
+    let fill = if info.click { accent } else { raised };
+    round(&painter, click, hover(ui, &r, fill), 0.28);
+    let ink = if info.click { ink_on_accent } else { text };
+    draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
+    crate::ui::tooltip::tip(ui, click, "Metronome", None);
+    out.click_toggle = r.clicked();
+    x = click.right() + gap * 2.0;
 
     // The readouts: tempo (a tap edits it), time signature, position.
     let bpm = format!("{} BPM", info.bpm);
