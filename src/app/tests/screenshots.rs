@@ -78,6 +78,17 @@ fn render_screens() {
     shoot(&mut rig, &dir, "8-devices-synth-full");
     rig.app.main_screen.close_dock();
 
+    // The synth's piano roll with the clip inspector, half way up and full.
+    rig.app.main_screen.dock = DockTab::Clip;
+    rig.app.main_screen.dock_full = false;
+    rig.app.main_screen.panel_hidden = false;
+    rig.app.navigate(Nav::Edit(synth));
+    shoot(&mut rig, &dir, "9-dock-roll");
+    rig.app.main_screen.dock_full = true;
+    rig.app.main_screen.panel_hidden = true;
+    rig.app.main_screen.split.target = 0.0;
+    shoot(&mut rig, &dir, "10-roll-full");
+
     rig.app.navigate(Nav::Collapse);
     rig.app.main_screen.dock_open = false;
     rig.app.navigate(Nav::Show(View::Mixer));
