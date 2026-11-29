@@ -116,7 +116,7 @@ use crate::ui::step_seq::{
 };
 use crate::ui::timeline::{self, KnobGesture, PlayheadKnob, RangeRuler, RangeSelect};
 use crate::ui::widgets::{self, SnapTouch};
-use crate::ui::{UiCtx, gesture, pinch_press, primary_down_live};
+use crate::ui::{UiCtx, gesture, pinch_press, primary_down_live, tokens};
 use edit::{BEAT, Place};
 
 /// The Snap button's cell, 1.5 U wide.
@@ -1042,8 +1042,14 @@ impl DrumGridView {
                 hit = Rect::from_center_size(hit.center(), hit.size() * pop_scale(a));
             }
             let selected = self.sel.get(i) == Some(&true);
-            painter.rect_filled(hit.expand(px), 0.0, bg);
-            painter.rect_filled(hit, 0.0, hit_color(&tints, prop, value, selected));
+            // Rind's look rounds the hits; the frame follows.
+            let round = if tokens::styled() {
+                tokens::radius(cx.m, tokens::RADIUS_S).min(hit.height() / 2.0)
+            } else {
+                0.0
+            };
+            painter.rect_filled(hit.expand(px), round + px, bg);
+            painter.rect_filled(hit, round, hit_color(&tints, prop, value, selected));
         }
         // The selection box pulses over the selected hits (a marquee's catch too), with its end capsule unless a touch
         // on the hits or a quiet selection hides it.

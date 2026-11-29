@@ -2148,7 +2148,7 @@ pub(crate) fn find(song: &Song, r: ClipRef) -> Option<&Clip> {
     lane.clips.iter().find(|c| c.id == r.id)
 }
 
-fn find_mut(song: &mut Song, r: ClipRef) -> Option<&mut Clip> {
+pub(crate) fn find_mut(song: &mut Song, r: ClipRef) -> Option<&mut Clip> {
     let lane = lane_mut(song, r.channel, r.lane)?;
     lane.clips.iter_mut().find(|c| c.id == r.id)
 }

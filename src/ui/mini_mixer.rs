@@ -350,7 +350,28 @@ pub fn show(
                 head.left() + m.u(CELL_W) + m.u(LABEL_INSET / 2.0)
             };
             let label = Rect::from_x_y_ranges(from..=head.right() - m.u(0.1), head.y_range());
-            widgets::truncated(&painter, label, Align2::LEFT_CENTER, name, font, face, 5);
+            // A tall header has the track's kind under its name, small and dim.
+            if kind != RowKind::Sub && head.height() >= m.u(1.6) {
+                let (name_row, kind_row) = (
+                    label.with_max_y(label.center().y + m.u(0.1)),
+                    label.with_min_y(label.center().y + m.u(0.1)),
+                );
+                widgets::truncated(&painter, name_row, Align2::LEFT_CENTER, name, font, face, 5);
+                let small = m.font_id(FontSize::Pt6);
+                let dim = face.gamma_multiply(0.55);
+                let kind_label = kind_name(ch.kind);
+                widgets::truncated(
+                    &painter,
+                    kind_row,
+                    Align2::LEFT_CENTER,
+                    kind_label,
+                    small,
+                    dim,
+                    5,
+                );
+            } else {
+                widgets::truncated(&painter, label, Align2::LEFT_CENTER, name, font, face, 5);
+            }
         }
         if kind == RowKind::Sub {
             sub_slider(&mut ui, cx, song, row, &placed, ink, &mut out);
@@ -447,6 +468,19 @@ fn group_bracket(
 }
 
 /// The row's name at c = 1: the channel's name, or its kind's default (`MASTER`, `AUX` for a send, else `CHANNEL`).
+/// A channel's kind as the header's small line shows it.
+fn kind_name(kind: ChannelKind) -> &'static str {
+    match kind {
+        ChannelKind::Master => "Master",
+        ChannelKind::Drums => "Drums",
+        ChannelKind::Instrument | ChannelKind::Synth(_) => "Instrument",
+        ChannelKind::AudioClip => "Audio",
+        ChannelKind::AudioRecord => "Audio in",
+        ChannelKind::EffectTrack => "Bus",
+        ChannelKind::Rack => "Rack",
+    }
+}
+
 fn display_name(name: &str, kind: ChannelKind) -> &str {
     match (name, kind) {
         ("", ChannelKind::Master) => "MASTER",

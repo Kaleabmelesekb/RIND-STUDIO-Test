@@ -2502,7 +2502,15 @@ impl HoneydewApp {
                                     automation::automated_init(&self.automated, app.song, k)
                                 });
                             }
-                            app.regions.editor = bottom;
+                            // The clip inspector (Rind's look) takes the right of the Clip tab, the editor the rest.
+                            let panel = (self.main_screen.dock == split::DockTab::Clip
+                                && view.is_some())
+                            .then_some(current)
+                            .flatten()
+                            .and_then(|r| {
+                                crate::ui::inspector::split(bottom, &metrics).map(|s| (r, s))
+                            });
+                            app.regions.editor = panel.map_or(bottom, |(_, (_, editor))| editor);
                             focus::container(ui, keys(focus::EDITOR, true), shown, |ui| {
                                 let clip = ui.clip_rect();
                                 ui.set_clip_rect(clip.intersect(shown));
@@ -2510,7 +2518,12 @@ impl HoneydewApp {
                                 match self.main_screen.dock {
                                     split::DockTab::Clip => match view {
                                         Some(view) => {
-                                            navs.extend(self.slots.view(view, ui, &mut app))
+                                            navs.extend(self.slots.view(view, ui, &mut app));
+                                            if let Some((r, (rect, _))) = panel
+                                                && crate::ui::inspector::show(ui, rect, &mut app, r)
+                                            {
+                                                app.song_edited(true);
+                                            }
                                         }
                                         None => {
                                             let c = &cx.theme.colors;

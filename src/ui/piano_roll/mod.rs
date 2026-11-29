@@ -161,7 +161,9 @@ use crate::ui::region::{self, RegionOp, TimeRange};
 use crate::ui::scroller::{self, Axis, Scroller, X, Y, Zones};
 use crate::ui::timeline::{self, KnobGesture, PlayheadKnob, RangeRuler, RangeSelect, vline_px};
 use crate::ui::widgets::{self, SnapTouch};
-use crate::ui::{Finger, UiCtx, fingers, focus_lost, gesture, pinch_press, primary_down_live};
+use crate::ui::{
+    Finger, UiCtx, fingers, focus_lost, gesture, pinch_press, primary_down_live, tokens,
+};
 
 use notes::*;
 pub use notes::{GridSize, Snap, SnapMode};
@@ -205,6 +207,10 @@ const LIT_ALPHA: f32 = 0.1;
 const GUIDE_ALPHA: u8 = 51;
 /// A note's corner radius, in points.
 const NOTE_RADIUS: f32 = 2.0;
+/// A note's rounding in Rind's look (none otherwise), at most half its height so short notes stay pills.
+fn note_corner(m: &crate::metrics::Metrics, r: Rect) -> f32 {
+    tokens::radius(m, tokens::RADIUS_S).min(r.height() / 2.0)
+}
 /// The darkest a soft note gets (velocity 0), as black's alpha share.
 const VELOCITY_SHADE: f32 = 0.5;
 const NOTE_EDGE_ALPHA: u8 = 70;
@@ -3038,7 +3044,7 @@ fn paint_notes(
                 normal
             };
             let r = cell(r);
-            painter.rect_filled(r, 0.0, fill);
+            painter.rect_filled(r, note_corner(m, r), fill);
             let &Event::Note { key, slide, .. } = e else {
                 continue;
             };
@@ -3085,7 +3091,8 @@ fn paint_note_depth(
             let soft = (255 - *velocity) as f32 / 255.0;
             let dark = (soft * VELOCITY_SHADE * 255.0) as u8;
             if dark > 0 {
-                painter.rect_filled(r, NOTE_RADIUS, Color32::from_black_alpha(dark));
+                let corner = note_corner(cx.m, r).max(NOTE_RADIUS);
+                painter.rect_filled(r, corner, Color32::from_black_alpha(dark));
             }
         }
         let edge = r.with_max_y(r.top() + px).shrink2(vec2(NOTE_RADIUS, 0.0));
