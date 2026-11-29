@@ -2664,7 +2664,7 @@ impl HoneydewApp {
                     actions.step = Some(Step::Redo);
                 }
                 if side.rack {
-                    actions.nav = Some(Nav::Toggle(Overlay::Rack(self.selected_channel)));
+                    actions.nav = Some(Nav::Toggle(Overlay::Rack(*app.selected)));
                 }
                 let top = crate::ui::topbar::show(ui, bar, &info, &cx);
                 self.main_screen.playing ^= top.play;

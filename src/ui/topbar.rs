@@ -72,7 +72,7 @@ pub fn rail(ui: &mut Ui, rail: Rect, info: &RailInfo, cx: &UiCtx) -> RailOut {
     let side = m.u(TILE_U);
     let gap = m.u(0.3);
     let mut y = rail.top() + m.u(0.4);
-    let mut tile = |ui: &mut Ui, name: &str, on: bool, enabled: bool| {
+    let mut tile = |ui: &mut Ui, name: &'static str, on: bool, enabled: bool| {
         let rect = Rect::from_min_size(pos2(rail.center().x - side / 2.0, y), vec2(side, side));
         y = rect.bottom() + gap;
         let sense = if enabled {
