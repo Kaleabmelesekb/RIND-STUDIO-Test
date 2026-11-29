@@ -308,7 +308,7 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
 
     // Right: the tabs, then the CPU.
     let tabs = [("Arrange", false), ("Mixer", true)];
-    let tab_w = m.u(2.6);
+    let tab_w = m.u(3.0);
     let seg_pad = m.u(0.1);
     let seg_w = tab_w * tabs.len() as f32 + 2.0 * seg_pad;
     let seg_h = side;
@@ -343,15 +343,23 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         }
     }
     let cpu_text = format!("{:.0}%", (info.cpu * 100.0).clamp(0.0, 999.0));
-    let cpu_w = m.u(1.5) + text_width(&painter, &cpu_text, &font) + m.u(0.45);
-    let cpu = Rect::from_min_size(
-        pos2(seg.left() - gap * 1.5 - cpu_w, cy - side / 2.0),
-        vec2(cpu_w, side),
-    );
+    // The "CPU" label goes first when the bar is tight.
+    let number = text_width(&painter, &cpu_text, &font);
+    let (full, compact) = (m.u(1.5) + number + m.u(0.45), number + m.u(0.9));
+    let place = |w: f32| {
+        Rect::from_min_size(
+            pos2(seg.left() - gap * 1.5 - w, cy - side / 2.0),
+            vec2(w, side),
+        )
+    };
+    let labelled = place(full).left() > x;
+    let cpu = place(if labelled { full } else { compact });
     if cpu.left() > x {
         round(&painter, cpu, raised, 0.3);
         let (l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
-        painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
+        if labelled {
+            painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
+        }
         painter.text(pos2(r, cy), Align2::RIGHT_CENTER, cpu_text, font, text);
         // A thin meter along the pill's bottom edge.
         let track = Rect::from_x_y_ranges(l..=r, cpu.bottom() - m.u(0.2)..=cpu.bottom() - m.u(0.1));
