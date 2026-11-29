@@ -10,24 +10,24 @@ use crate::ui::views::{MenuTab, Nav, Overlay, View};
 use crate::ui::{UiCtx, focus, tokens, widgets};
 
 /// The bar's height, in U.
-const BAR_U: f32 = 1.5;
+const BAR_U: f32 = 1.75;
 /// A tile's side and a pill's height, in U; the radius of a tile.
-const TILE_U: f32 = 1.06;
-const PLAY_W_U: f32 = 1.4;
+const TILE_U: f32 = 1.3;
+const PLAY_W_U: f32 = 1.7;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
 const REC_RED: Color32 = Color32::from_rgb(0xFF, 0x5B, 0x5B);
 const WARN: Color32 = Color32::from_rgb(0xF2, 0xD1, 0x4B);
 
-/// The bar's height: 1.5 U in the running app, none in the unit tests.
+/// The bar's height: 1.75 U in the running app, none in the unit tests.
 pub fn height(m: &Metrics) -> f32 {
     if tokens::styled() { m.u(BAR_U) } else { 0.0 }
 }
 
 /// The left rail's width, in U.
-const RAIL_U: f32 = 1.5;
+const RAIL_U: f32 = 1.75;
 
-/// The rail's width: 1.5 U in the running app, none in the unit tests.
+/// The rail's width: 1.75 U in the running app, none in the unit tests.
 pub fn rail_width(m: &Metrics) -> f32 {
     if tokens::styled() { m.u(RAIL_U) } else { 0.0 }
 }
@@ -137,6 +137,10 @@ pub struct Info<'a> {
     pub playing: bool,
     pub armed: bool,
     pub saved: bool,
+    /// The song has a play loop.
+    pub looping: bool,
+    /// The metronome clicks.
+    pub click: bool,
 }
 
 /// What was tapped.
@@ -145,6 +149,10 @@ pub struct Out {
     pub play: bool,
     pub arm: bool,
     pub rewind: bool,
+    /// The loop tile was tapped.
+    pub loop_toggle: bool,
+    /// The metronome tile was tapped.
+    pub click_toggle: bool,
     pub nav: Option<Nav>,
 }
 
@@ -251,7 +259,25 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     let ink = if info.armed { REC_RED } else { text };
     draw_icon(&painter, rec, IconId::Record, ink, 0.9, m);
     out.arm = r.clicked();
-    x = rec.right() + gap * 2.0;
+    x = rec.right() + gap;
+    let looped = tile_at(x, side);
+    let r = focus::interact(ui, looped, Id::new("top loop"), Sense::click());
+    let fill = if info.looping { accent } else { raised };
+    round(&painter, looped, hover(ui, &r, fill), 0.28);
+    let ink = if info.looping { ink_on_accent } else { text };
+    draw_icon(&painter, looped, IconId::Loop, ink, 0.9, m);
+    crate::ui::tooltip::tip(ui, looped, "Loop four bars from the playhead", None);
+    out.loop_toggle = r.clicked();
+    x = looped.right() + gap;
+    let click = tile_at(x, side);
+    let r = focus::interact(ui, click, Id::new("top click"), Sense::click());
+    let fill = if info.click { accent } else { raised };
+    round(&painter, click, hover(ui, &r, fill), 0.28);
+    let ink = if info.click { ink_on_accent } else { text };
+    draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
+    crate::ui::tooltip::tip(ui, click, "Metronome", None);
+    out.click_toggle = r.clicked();
+    x = click.right() + gap * 2.0;
 
     // The readouts: tempo (a tap edits it), time signature, position.
     let bpm = format!("{} BPM", info.bpm);
@@ -282,7 +308,7 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
 
     // Right: the tabs, then the CPU.
     let tabs = [("Arrange", false), ("Mixer", true)];
-    let tab_w = m.u(3.3);
+    let tab_w = m.u(3.0);
     let seg_pad = m.u(0.1);
     let seg_w = tab_w * tabs.len() as f32 + 2.0 * seg_pad;
     let seg_h = side;
@@ -317,15 +343,23 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         }
     }
     let cpu_text = format!("{:.0}%", (info.cpu * 100.0).clamp(0.0, 999.0));
-    let cpu_w = m.u(1.9) + text_width(&painter, &cpu_text, &font) + m.u(0.45);
-    let cpu = Rect::from_min_size(
-        pos2(seg.left() - gap * 1.5 - cpu_w, cy - side / 2.0),
-        vec2(cpu_w, side),
-    );
+    // The "CPU" label goes first when the bar is tight.
+    let number = text_width(&painter, &cpu_text, &font);
+    let (full, compact) = (m.u(1.5) + number + m.u(0.45), number + m.u(0.9));
+    let place = |w: f32| {
+        Rect::from_min_size(
+            pos2(seg.left() - gap * 1.5 - w, cy - side / 2.0),
+            vec2(w, side),
+        )
+    };
+    let labelled = place(full).left() > x;
+    let cpu = place(if labelled { full } else { compact });
     if cpu.left() > x {
         round(&painter, cpu, raised, 0.3);
         let (l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
-        painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
+        if labelled {
+            painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
+        }
         painter.text(pos2(r, cy), Align2::RIGHT_CENTER, cpu_text, font, text);
         // A thin meter along the pill's bottom edge.
         let track = Rect::from_x_y_ranges(l..=r, cpu.bottom() - m.u(0.2)..=cpu.bottom() - m.u(0.1));

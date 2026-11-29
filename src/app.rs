@@ -2639,6 +2639,8 @@ impl HoneydewApp {
                     playing: self.main_screen.playing,
                     armed: self.main_screen.armed,
                     saved: !app.files.modified(),
+                    looping: app.song.play_loop.is_some(),
+                    click: app.audio.metronome_flag(),
                 };
                 let (can_undo, can_redo) = input.history;
                 let side = crate::ui::topbar::rail(
@@ -2672,6 +2674,19 @@ impl HoneydewApp {
                 self.main_screen.playing ^= top.play;
                 self.main_screen.armed ^= top.arm;
                 actions.rewind |= top.rewind;
+                if top.loop_toggle {
+                    // On: four bars from the playhead's bar. Off: no loop.
+                    let bar = sig.bar_beats() * crate::song::PPQ;
+                    let at = u32::try_from(tick).unwrap_or(0) / bar.max(1) * bar;
+                    app.song.play_loop = match app.song.play_loop {
+                        Some(_) => None,
+                        None => Some((at, at.saturating_add(4 * bar))),
+                    };
+                }
+                if top.click_toggle {
+                    let (on, level) = (!app.audio.metronome_flag(), app.settings.metronome_level);
+                    app.audio.send(AudioCommand::MetronomeFlag { on, level });
+                }
                 actions.nav = top.nav.or(actions.nav.take());
                 // The corner buttons go over the rack and under the other overlays.
                 let hue = app.song.channels.get(input.selected).map_or(0.0, |c| c.hue);
