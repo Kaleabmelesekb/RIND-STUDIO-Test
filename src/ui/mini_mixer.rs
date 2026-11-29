@@ -78,13 +78,13 @@ const METER_SHARE: f32 = 1.0 / 8.0;
 const GROUP_BAR: f32 = 0.2;
 const FOLD: f32 = 0.9;
 
-/// Live's track header: how much of the row is the track's colour, the near-black type and controls on it, the off
-/// activator and its number, and the lit solo.
-const LIVE_TINT: f32 = 0.9;
+/// Rind's track header: how much of the current row is its track's colour, the near-black type on a lit chip, the
+/// off chip and its type, and the lit solo.
+const LIVE_TINT: f32 = 0.14;
 const LIVE_INK: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
-const LIVE_OFF: Color32 = Color32::from_rgb(0x4a, 0x4a, 0x4a);
-const LIVE_OFF_TEXT: Color32 = Color32::from_rgb(0xa0, 0xa0, 0xa0);
-const LIVE_SOLO: Color32 = Color32::from_rgb(0x3e, 0x8e, 0xde);
+const LIVE_OFF: Color32 = Color32::from_rgb(0x30, 0x36, 0x44);
+const LIVE_OFF_TEXT: Color32 = Color32::from_rgb(0xc8, 0xcc, 0xd6);
+const LIVE_SOLO: Color32 = Color32::from_rgb(0xf2, 0xd1, 0x4b);
 
 /// What a header row is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,13 +120,12 @@ pub fn parts(kind: RowKind, row: Rect, expanded: bool, m: &Metrics) -> Vec<(Node
         // The running app, as Ableton's track header: the name takes the room after the icon, and Pan, the level, Mute
         // and Solo sit at the right edge (the unit tests keep the first order).
         _ if crate::ui::tokens::styled() => {
+            // Rind's look: the name, then the M and S chips (pan and level are the mixer's).
             let strip = |id, w| fixed(id, w).visible(expanded && kind == RowKind::Primary);
             Node::hstack([
                 Node::leaf(HEADER),
-                fixed(PAN, 2.25),
-                fixed(LEVEL, 4.75),
-                strip(MUTE, 1.25),
-                strip(SOLO, 1.25).mr(END_MARGIN),
+                strip(MUTE, 1.2),
+                strip(SOLO, 1.2).mr(END_MARGIN),
                 fixed(UNSOLO, 2.5)
                     .visible(expanded && kind == RowKind::Master)
                     .mr(END_MARGIN),
@@ -232,14 +231,22 @@ pub fn show(
         };
         // Live's track header: the track's own colour behind dark type and controls (the tests keep the dark row).
         let live = crate::ui::tokens::styled() && kind != RowKind::Sub;
-        let face = if live { LIVE_INK } else { ink };
-        let fill = if live {
+        let face = if live { c.text.to_color32() } else { ink };
+        let is_current = row.channel == current;
+        let fill = if live && is_current {
             fill.to_color32().lerp_to_gamma(ink, LIVE_TINT)
         } else {
             fill.to_color32()
         };
         painter.rect_filled(rect, 0.0, fill);
-        let is_current = row.channel == current;
+        if live {
+            // The track's colour as a stripe down the header's left, not as its whole face.
+            let stripe = Rect::from_x_y_ranges(
+                rect.left() + m.u(0.14)..=rect.left() + m.u(0.3),
+                rect.top() + m.u(0.25)..=rect.bottom() - m.u(0.25),
+            );
+            painter.rect_filled(stripe, m.u(0.08), ink);
+        }
         let peaks = meter_peaks(col.meters, row.channel);
         if kind == RowKind::Sub {
             if (row.channel, row.lane) == col.current {
@@ -259,13 +266,16 @@ pub fn show(
                 };
                 let press = if is_current { col.press } else { 1.0 };
                 let grown = vec2(cell.width(), cell.height() * press);
-                let fill = if live { LIVE_INK } else { fill };
-                painter.rect_filled(Rect::from_center_size(cell.center(), grown), 0.0, fill);
+                if !live {
+                    painter.rect_filled(Rect::from_center_size(cell.center(), grown), 0.0, fill);
+                }
                 if live {
                     ink
                 } else {
                     c.module_fill.to_color32()
                 }
+            } else if live {
+                ink
             } else {
                 face
             };
@@ -550,18 +560,21 @@ fn strip(
         let grow = if held(ui, r) { PRESSED_GROWTH } else { 1.0 };
         let changed = match leaf {
             MUTE if track.is_some() => {
-                // Live's activator: a square with the track's number, lit while the track sounds.
+                // A rounded chip with an M: the accent while the track is muted.
                 let (response, v) = widgets::flip(ui, cx, &control(0.0), &mut params[2]);
-                let lit = !toggle_on(v);
+                let muted = toggle_on(v);
                 let side = r.width().min(r.height()) * 0.92 * grow;
                 let square = Rect::from_center_size(r.center(), vec2(side, side));
-                let fill = if lit { c.accent.to_color32() } else { LIVE_OFF };
-                ui.painter().rect_filled(square, m.u(0.12), fill);
-                let ink = if lit { LIVE_INK } else { LIVE_OFF_TEXT };
+                let fill = if muted {
+                    c.accent.to_color32()
+                } else {
+                    LIVE_OFF
+                };
+                ui.painter().rect_filled(square, m.u(0.2), fill);
+                let ink = if muted { LIVE_INK } else { LIVE_OFF_TEXT };
                 let font = m.font_id(FontSize::Pt8);
-                let number = (channel + 1).to_string();
                 ui.painter()
-                    .text(square.center(), Align2::CENTER_CENTER, number, font, ink);
+                    .text(square.center(), Align2::CENTER_CENTER, "M", font, ink);
                 response.changed()
             }
             SOLO if track.is_some() => {
@@ -570,7 +583,7 @@ fn strip(
                 let side = r.width().min(r.height()) * 0.92 * grow;
                 let square = Rect::from_center_size(r.center(), vec2(side, side));
                 let fill = if on { LIVE_SOLO } else { LIVE_OFF };
-                ui.painter().rect_filled(square, m.u(0.12), fill);
+                ui.painter().rect_filled(square, m.u(0.2), fill);
                 let ink = if on { LIVE_INK } else { LIVE_OFF_TEXT };
                 let font = m.font_id(FontSize::Pt8);
                 ui.painter()

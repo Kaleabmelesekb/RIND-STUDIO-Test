@@ -24,6 +24,105 @@ pub fn height(m: &Metrics) -> f32 {
     if tokens::styled() { m.u(BAR_U) } else { 0.0 }
 }
 
+/// The left rail's width, in U.
+const RAIL_U: f32 = 1.5;
+
+/// The rail's width: 1.5 U in the running app, none in the unit tests.
+pub fn rail_width(m: &Metrics) -> f32 {
+    if tokens::styled() { m.u(RAIL_U) } else { 0.0 }
+}
+
+/// What the rail shows.
+pub struct RailInfo {
+    pub keys: bool,
+    pub rack_open: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+}
+
+/// What the rail's tiles were tapped for.
+#[derive(Default)]
+pub struct RailOut {
+    pub rack: bool,
+    pub add: bool,
+    pub keys: bool,
+    pub undo: bool,
+    pub redo: bool,
+}
+
+/// The left rail in `rail`: the rack, a new track, the keyboard, undo and redo, as tiles down the window's left side.
+pub fn rail(ui: &mut Ui, rail: Rect, info: &RailInfo, cx: &UiCtx) -> RailOut {
+    let mut out = RailOut::default();
+    if rail.width() <= 0.0 {
+        return out;
+    }
+    let (c, m) = (&cx.theme.colors, cx.m);
+    let text = c.text.to_color32();
+    let (panel, raised, accent) = (
+        c.control_fill.to_color32(),
+        c.module_fill.to_color32(),
+        c.accent.to_color32(),
+    );
+    let painter = ui.painter().clone();
+    painter.rect_filled(rail, 0.0, panel);
+    painter.line_segment(
+        [rail.right_top(), rail.right_bottom()],
+        Stroke::new(1.0 / m.ppp(), Color32::from_white_alpha(16)),
+    );
+    let side = m.u(TILE_U);
+    let gap = m.u(0.3);
+    let mut y = rail.top() + m.u(0.4);
+    let mut tile = |ui: &mut Ui, name: &'static str, on: bool, enabled: bool| {
+        let rect = Rect::from_min_size(pos2(rail.center().x - side / 2.0, y), vec2(side, side));
+        y = rect.bottom() + gap;
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let r = focus::interact(ui, rect, Id::new(("rail", name)), sense);
+        let fill = if on { c.menu_fill.to_color32() } else { raised };
+        let fill = if enabled && widgets::hovered(ui, &r) {
+            widgets::brighter(fill, 1.2)
+        } else {
+            fill
+        };
+        round(&painter, rect, fill, 0.28);
+        crate::ui::tooltip::tip(ui, rect, name, None);
+        (rect, r.clicked() && enabled)
+    };
+    let (rect, hit) = tile(ui, "Channel rack", info.rack_open, true);
+    draw_icon(&painter, rect, IconId::Browser, text, 0.9, m);
+    out.rack = hit;
+    let (rect, hit) = tile(ui, "Add track", false, true);
+    let arm = rect.width() * 0.27;
+    let t = m.u(0.12);
+    painter.rect_filled(
+        Rect::from_center_size(rect.center(), vec2(2.0 * arm, t)),
+        t / 2.0,
+        accent,
+    );
+    painter.rect_filled(
+        Rect::from_center_size(rect.center(), vec2(t, 2.0 * arm)),
+        t / 2.0,
+        accent,
+    );
+    out.add = hit;
+    let (rect, hit) = tile(ui, "Keyboard", info.keys, true);
+    let ink = if info.keys { accent } else { text };
+    draw_icon(&painter, rect, IconId::Piano, ink, 0.9, m);
+    out.keys = hit;
+    let (rect, hit) = tile(ui, "Undo", false, info.can_undo);
+    let dim = text.gamma_multiply(if info.can_undo { 1.0 } else { 0.3 });
+    draw_icon(&painter, rect, IconId::Undo, dim, 0.9, m);
+    out.undo = hit;
+    let (rect, hit) = tile(ui, "Redo", false, info.can_redo);
+    let dim = text.gamma_multiply(if info.can_redo { 1.0 } else { 0.3 });
+    draw_icon(&painter, rect, IconId::Redo, dim, 0.9, m);
+    out.redo = hit;
+    out
+}
+
 /// What the bar shows.
 pub struct Info<'a> {
     pub title: &'a str,

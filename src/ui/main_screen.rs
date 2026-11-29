@@ -594,15 +594,21 @@ pub struct MainScreen {
     pub(crate) dock_open: bool,
     /// The dock fills the window under the top bar, the keyboard panel out of the way (Rind's look).
     pub(crate) dock_full: bool,
+    /// Rind's look put the keyboard away once, at the start.
+    pub(crate) seeded: bool,
 }
 
 impl MainScreen {
     /// Closes the dock; one that filled the window gives the keyboard panel back.
     pub(crate) fn close_dock(&mut self) {
         self.dock_open = false;
-        if std::mem::take(&mut self.dock_full) {
-            self.panel_hidden = false;
-        }
+        // Rind's look keeps the keyboard put away.
+        self.dock_full = false;
+    }
+
+    /// Opens the add-a-track menu (the rail's `+`).
+    pub(crate) fn open_add_channel(&mut self) {
+        self.add_channel_open = true;
     }
 }
 
@@ -1175,7 +1181,9 @@ impl MainScreen {
 
     /// The header column's width: 1.5 U + c·12 U.
     fn header_w(&self, m: &Metrics) -> f32 {
-        m.u(HEADER_W + HEADER_GROW * self.column.0)
+        // Rind's look: a name and the M and S chips, not Lemon's wide strip of controls.
+        let grow = if tokens::styled() { 5.4 } else { HEADER_GROW };
+        m.u(HEADER_W + grow * self.column.0)
     }
 
     /// The ruler's gestures over `strip` ([`RangeSelect`]) in song ticks on the Snap `grid` (whole ticks with Snap
@@ -1316,7 +1324,8 @@ impl MainScreen {
         let rack_open = regions.rack.left() < area.right();
         let mut place = tab_place;
 
-        if !rack_open {
+        // Rind's look has the rail's tile in its place.
+        if !rack_open && !tokens::styled() {
             let pill = rack_tab_pill(regions, place, m);
             let hit = pill.with_max_x(screen.right());
             let icon = (IconId::RackTab, ink);
@@ -1628,7 +1637,7 @@ impl MainScreen {
     /// edge is 0.6 U from the screen's and whose bottom is 0.2 U above it, icon 11 in `text`, touched from its left and
     /// top edges to the screen's corner. A tap shows the panel again (the screen re-lays out from the next frame).
     fn show_keyboard_button(&mut self, ui: &mut egui::Ui, cx: &UiCtx, screen: Rect) {
-        if !self.panel_hidden {
+        if !self.panel_hidden || tokens::styled() {
             return;
         }
         let (m, corner) = (cx.m, screen.right_bottom());

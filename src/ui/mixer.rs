@@ -377,6 +377,13 @@ pub fn show(
                     let pan = |v| CHANNEL_PARAMS[1].display_text(v);
                     widgets::knob(&mut ui, cx, &c, &mut params[1], pan).changed()
                 }
+                // Rind's look: M and S as rounded chips, lit in the accent and in yellow.
+                MUTE if tokens::styled() => {
+                    chip(&mut ui, cx, &control("", 0.0), &mut params[2], "M")
+                }
+                SOLO if tokens::styled() => {
+                    chip(&mut ui, cx, &control("", 0.0), &mut params[3], "S")
+                }
                 // Dot up = not muted: the inverted pill, bound to the Mute param itself.
                 MUTE => {
                     let inverted = Pill {
@@ -432,6 +439,36 @@ pub fn show(
         state.covered,
     );
     changes
+}
+
+/// Rind's look: a mute or solo chip, `label` in a rounded square on `c.rect`, flipping `value` (the accent while a
+/// mute is on, yellow for a solo). Returns whether it changed.
+fn chip(ui: &mut Ui, cx: &UiCtx, c: &Control, value: &mut f32, label: &str) -> bool {
+    let (m, colors) = (cx.m, &cx.theme.colors);
+    let (response, v) = widgets::flip(ui, cx, c, value);
+    let on = widgets::toggle_on(v);
+    let lit = if label == "M" {
+        colors.accent.to_color32()
+    } else {
+        Color32::from_rgb(0xF2, 0xD1, 0x4B)
+    };
+    let side = c.rect.width().min(c.rect.height()) * 0.7;
+    let square = Rect::from_center_size(c.rect.center(), vec2(side, side));
+    let fill = if on {
+        lit
+    } else {
+        colors.menu_fill.to_color32()
+    };
+    ui.painter().rect_filled(square, m.u(0.2), fill);
+    let ink = if on {
+        colors.background.to_color32()
+    } else {
+        colors.text.to_color32()
+    };
+    let font = m.font_id(FontSize::Pt10);
+    ui.painter()
+        .text(square.center(), Align2::CENTER_CENTER, label, font, ink);
+    response.changed()
 }
 
 /// Rind's look: the strip `strip`'s card, a rounded panel with a bar of the channel's `color` along its top (a border

@@ -90,6 +90,21 @@ pub fn fader(
         let halo = c.channel.gamma_multiply(HALO);
         painter.rect_filled(p.track.expand(HALO_PX / m.ppp()), 0.0, halo);
     }
+    if crate::ui::tokens::styled() {
+        // Rind's look: a dark slot, the channel's colour in a thin groove, a light rounded cap.
+        let slot = Rect::from_x_y_ranges(
+            p.cap.x_range().expand(m.u(0.12)),
+            p.track.y_range().expand(m.u(0.9)),
+        );
+        painter.rect_filled(slot, slot.width() / 2.0, colors.background.to_color32());
+        let groove = p.track.expand2(vec2(m.t() * 0.5, 0.0));
+        painter.rect_filled(groove, groove.width() / 2.0, colors.menu_fill.to_color32());
+        painter.rect_filled(p.fill, p.fill.width() / 2.0, c.channel);
+        painter.rect_filled(p.cap, m.u(0.28), colors.text.to_color32());
+        let line = p.cap_line.shrink2(vec2(m.u(0.1), 0.0));
+        painter.rect_filled(line, line.height() / 2.0, colors.background.to_color32());
+        return response;
+    }
     painter.rect_filled(p.track, 0.0, colors.control_fill.to_color32());
     painter.rect_filled(p.fill, 0.0, c.channel);
     for tick in p.ticks {
