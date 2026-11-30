@@ -2784,6 +2784,12 @@ impl RackPanel {
         channel_kind: usize,
         edits: &mut CardEdits,
     ) {
+        // Rind's look draws a card's labels and values in the text colour, not the channel's (the dock header has that).
+        let ink = if crate::ui::tokens::styled() {
+            cx.theme.colors.text.to_color32()
+        } else {
+            ink
+        };
         let id = module.instance_id;
         let base = ui.id().with(("rack card", id));
         let Some(panel) = panels::panel_for(module.type_id) else {
