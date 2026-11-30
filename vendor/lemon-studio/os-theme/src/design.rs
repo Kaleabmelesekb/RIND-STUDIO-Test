@@ -182,18 +182,18 @@ pub fn classic_keys() -> Keys {
 /// The Lemon brand palette (owner's base colours, 2026-10-12) and the in-between shades derived from it.
 pub mod lemon {
     use crate::Color;
-    /// Main colour (pale yellow): "on" controls, selection, the playhead, lit steps.
-    pub const MAIN: Color = Color::rgb(0xffe066);
+    /// Main colour (Rind: amber, once Lemon's pale yellow): "on" controls, selection, the playhead, lit steps.
+    pub const MAIN: Color = Color::rgb(0xf5a524);
     /// Highlight: the bright top of lit controls, hover on lit controls, selected notes.
-    pub const HIGHLIGHT: Color = Color::rgb(0xfff1b8);
+    pub const HIGHLIGHT: Color = Color::rgb(0xffcf80);
     /// Dark: the main surface (toolbar).
     pub const DARK: Color = Color::rgb(0x3b3b3b);
     /// Dark highlight: raised faces on hover, hairlines, knob tracks.
     pub const DARK_HIGHLIGHT: Color = Color::rgb(0x666666);
     /// Coloured dark: glyphs and text on lemon, unlit LEDs, hovered menu rows.
-    pub const COLORED_DARK: Color = Color::rgb(0x473900);
+    pub const COLORED_DARK: Color = Color::rgb(0x3d2600);
     /// In-between: a darker lemon for edges of lit controls and meter bodies.
-    pub const DEEP: Color = Color::rgb(0xc9a92c);
+    pub const DEEP: Color = Color::rgb(0xb97a14);
     /// Text on the greys.
     pub const TEXT: Color = Color::rgb(0xececec);
 }
@@ -335,15 +335,15 @@ fn overrides(d: Design) -> Vec<(&'static str, Color)> {
             ("menu_pop_dim", c(0x7f7f7f)),
             ("menu_pop_head", c(0x2b2b2b)),
             ("menu_pop_head_text", c(0x8c8c8c)),
-            ("clip", c(0x8a7a3a)),
+            ("clip", c(0x8a6a2a)),
             ("pr_row", c(0x2b2b2b)),
             ("pr_row_black", c(0x242424)),
             ("pr_row_sel", c(0x2f2c22)),
             ("pr_row_black_sel", c(0x29261c)),
             ("pr_bar", c(0x141414)),
             ("note_top", MAIN),
-            ("note_bottom", c(0xf2d052)),
-            ("note_rim", c(0x8a7420)),
+            ("note_bottom", c(0xe89a1c)),
+            ("note_rim", c(0x8a5a14)),
             ("note_text", COLORED_DARK),
             ("note_sel_top", c(0xffffff)),
             ("note_sel_bottom", HIGHLIGHT),
