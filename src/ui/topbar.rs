@@ -358,11 +358,54 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
             vec2(w, side),
         )
     };
-    let labelled = place(full).left() > x;
-    let cpu = place(if labelled { full } else { compact });
+    // The master's level rides at the pill's left when the bar has room: two thin bars, one a channel.
+    let level_w = m.u(1.9);
+    let (labelled, with_level) = [(true, true), (false, true), (true, false), (false, false)]
+        .into_iter()
+        .find(|&(label, level)| {
+            let w = if label { full } else { compact } + if level { level_w } else { 0.0 };
+            place(w).left() > x
+        })
+        .unwrap_or((false, false));
+    let width = if labelled { full } else { compact } + if with_level { level_w } else { 0.0 };
+    let cpu = place(width);
     if cpu.left() > x {
         round(&painter, cpu, raised, 0.3);
-        let (l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
+        let (mut l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
+        if with_level {
+            let inner = Rect::from_min_size(
+                pos2(l, cpu.top() + m.u(0.45)),
+                vec2(level_w - m.u(0.4), cpu.height() - m.u(0.9)),
+            );
+            let bar_h = (inner.height() - m.u(0.15)) / 2.0;
+            for (i, v) in info.level.into_iter().enumerate() {
+                let top = inner.top() + i as f32 * (bar_h + m.u(0.15));
+                let track =
+                    Rect::from_min_size(pos2(inner.left(), top), vec2(inner.width(), bar_h));
+                painter.rect_filled(track, bar_h / 2.0, c.background.to_color32());
+                let v = v.clamp(0.0, 1.0);
+                // Green to 0.7, amber to 0.9, red above: each slice up to the level.
+                for (from, to, color) in [
+                    (0.0, 0.7, PLAY_GREEN),
+                    (0.7, 0.9, WARN),
+                    (0.9, 1.0, REC_RED),
+                ] {
+                    if v > from {
+                        let (a, b) = (
+                            track.left() + track.width() * from,
+                            track.left() + track.width() * v.min(to),
+                        );
+                        let slice = Rect::from_x_y_ranges(a..=b, track.y_range());
+                        painter.rect_filled(
+                            slice,
+                            if from == 0.0 { bar_h / 2.0 } else { 0.0 },
+                            color,
+                        );
+                    }
+                }
+            }
+            l += level_w;
+        }
         if labelled {
             painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
         }
@@ -380,43 +423,6 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         };
         let fill = track.with_max_x(track.left() + track.width() * load);
         painter.rect_filled(fill, m.u(0.05), color);
-    }
-    // The master's level, left of the CPU pill: two bars, green, then amber over -12 dB-ish and red near the top.
-    let edge = if cpu.left() > x {
-        cpu.left()
-    } else {
-        seg.left() - gap * 1.5
-    };
-    let level_w = m.u(3.0);
-    let pill = Rect::from_min_size(
-        pos2(edge - gap - level_w, cy - side / 2.0),
-        vec2(level_w, side),
-    );
-    if pill.left() > x {
-        round(&painter, pill, raised, 0.3);
-        let inner = pill.shrink2(vec2(m.u(0.45), m.u(0.5)));
-        let bar_h = (inner.height() - m.u(0.15)) / 2.0;
-        for (i, v) in info.level.into_iter().enumerate() {
-            let top = inner.top() + i as f32 * (bar_h + m.u(0.15));
-            let track = Rect::from_min_size(pos2(inner.left(), top), vec2(inner.width(), bar_h));
-            painter.rect_filled(track, bar_h / 2.0, c.background.to_color32());
-            let v = v.clamp(0.0, 1.0);
-            // Green to 0.7, amber to 0.9, red above: each slice up to the level.
-            for (from, to, color) in [
-                (0.0, 0.7, PLAY_GREEN),
-                (0.7, 0.9, WARN),
-                (0.9, 1.0, REC_RED),
-            ] {
-                if v > from {
-                    let slice = Rect::from_x_y_ranges(
-                        track.left() + track.width() * from
-                            ..=track.left() + track.width() * v.min(to),
-                        track.y_range(),
-                    );
-                    painter.rect_filled(slice, if from == 0.0 { bar_h / 2.0 } else { 0.0 }, color);
-                }
-            }
-        }
     }
     out
 }
