@@ -14,8 +14,9 @@ fn shoot(rig: &mut Rig, dir: &Path, name: &str) {
     for _ in 0..6 {
         rig.frame(vec![]);
     }
-    let rgb = rig.textures.paint(&rig.ctx, &rig.out, 1170, 540);
-    write_png(&dir.join(format!("{name}.png")), &rgb, 1170, 540);
+    let (w, h) = (rig.screen.x as usize, rig.screen.y as usize);
+    let rgb = rig.textures.paint(&rig.ctx, &rig.out, w, h);
+    write_png(&dir.join(format!("{name}.png")), &rgb, w, h);
 }
 
 #[test]
@@ -93,6 +94,11 @@ fn render_screens() {
     rig.app.main_screen.dock_open = false;
     rig.app.navigate(Nav::Show(View::Mixer));
     shoot(&mut rig, &dir, "5-mixer");
+
+    // A phone held sideways (the smaller ones): the top bar drops what it can do without.
+    rig.screen = egui::vec2(780.0, 360.0);
+    rig.app.navigate(Nav::Show(View::Playlist));
+    shoot(&mut rig, &dir, "11-phone");
 
     crate::ui::tokens::screenshots::set(false);
 }
