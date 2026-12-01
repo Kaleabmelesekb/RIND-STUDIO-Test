@@ -89,8 +89,6 @@ const MARGIN_MIN: f32 = 0.5;
 const CARD_GAP: f32 = 0.35;
 /// A card's header row; a minimized card is only that.
 const CARD_HEADER: f32 = 1.5;
-/// A card's corners: zero for sharp industrial edges.
-const CARD_CORNER: f32 = 0.0;
 /// The side rack's collapse tab: its size, its inset from the rack's left edge and its outline ring in device px, just
 /// outside the pill.
 const COLLAPSE: Vec2 = vec2(1.0, 1.6);
@@ -1718,8 +1716,12 @@ impl RackPanel {
         // The held card's 5 px outline in the channel colour, outside its rounded rect, over its neighbours.
         if let (Some(r), Some(_)) = (held_rect, self.drag) {
             let stroke = Stroke::new(card_gap(u) / ppp, ink);
-            ui.painter()
-                .rect_stroke(r, m.u(CARD_CORNER), stroke, StrokeKind::Outside);
+            ui.painter().rect_stroke(
+                r,
+                crate::ui::tokens::radius(m, crate::ui::tokens::RADIUS_M),
+                stroke,
+                StrokeKind::Outside,
+            );
         }
         ui.set_clip_rect(outer);
         // The swap slides decay once a drawn frame, by 0.7 each 1/60 s.
@@ -2557,7 +2559,7 @@ impl RackPanel {
         let id = module.instance_id;
         let base = ui.id().with(("rack card", id));
         // A `moduleFill` rounded rect, with nothing framing it.
-        let corner = m.u(CARD_CORNER);
+        let corner = crate::ui::tokens::radius(m, crate::ui::tokens::RADIUS_M);
         ui.painter().rect_filled(card, corner, fill);
 
         // A plugin module is named after its plugin, and its window is its own (its editor). A built-in Lemon plugin's
