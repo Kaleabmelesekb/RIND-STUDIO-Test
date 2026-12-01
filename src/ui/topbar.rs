@@ -296,12 +296,12 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
     crate::ui::tooltip::tip(ui, click, "Metronome", None);
     out.click_toggle = r.clicked();
-    x = click.right() + gap * 2.0;
+    x = click.right() + gap * 1.4;
 
     // The readouts: tempo (a tap edits it), time signature, position.
     let bpm = format!("{} BPM", info.bpm);
     let sig = format!("{}/4", info.beats);
-    let pad = m.u(0.45);
+    let pad = m.u(0.32);
     for (name, label, tap) in [
         ("top bpm", bpm, true),
         ("top sig", sig, false),
@@ -372,7 +372,7 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         )
     };
     // The master's level rides at the pill's left when the bar has room: two thin bars, one a channel.
-    let level_w = m.u(1.4);
+    let level_w = m.u(1.25);
     let (labelled, with_level) = [(true, true), (false, true), (true, false), (false, false)]
         .into_iter()
         .find(|&(label, level)| {
