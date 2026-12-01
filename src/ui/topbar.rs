@@ -18,10 +18,10 @@ const TITLE_MAX_U: f32 = 4.4;
 const PLAY_W_U: f32 = 1.7;
 /// The bar's width, in U, under which it drops what it can do without, the least needed last: the name (and its dot),
 /// the metronome tile, the time signature, the loop tile. A phone held sideways is about 25 U across.
-const DROP_NAME_U: f32 = 31.0;
-const DROP_CLICK_U: f32 = 27.0;
-const DROP_SIG_U: f32 = 24.0;
-const DROP_LOOP_U: f32 = 21.0;
+const DROP_NAME_U: f32 = 32.5;
+const DROP_CLICK_U: f32 = 28.5;
+const DROP_SIG_U: f32 = 25.5;
+const DROP_LOOP_U: f32 = 22.5;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
 const REC_RED: Color32 = Color32::from_rgb(0xFF, 0x5B, 0x5B);
