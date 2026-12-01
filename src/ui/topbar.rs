@@ -16,6 +16,12 @@ const TILE_U: f32 = 1.3;
 /// The most the project's name takes of the bar, in U.
 const TITLE_MAX_U: f32 = 4.4;
 const PLAY_W_U: f32 = 1.7;
+/// The bar's width, in U, under which it drops what it can do without, the least needed last: the name (and its dot),
+/// the metronome tile, the time signature, the loop tile. A phone held sideways is about 25 U across.
+const DROP_NAME_U: f32 = 31.0;
+const DROP_CLICK_U: f32 = 27.0;
+const DROP_SIG_U: f32 = 24.0;
+const DROP_LOOP_U: f32 = 21.0;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
 const REC_RED: Color32 = Color32::from_rgb(0xFF, 0x5B, 0x5B);
@@ -231,27 +237,29 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         out.nav = Some(Nav::Toggle(Overlay::MainMenu(MenuTab::Songs)));
     }
     x = menu.right() + gap * 1.4;
-    let title = if info.title.is_empty() {
-        "Untitled"
-    } else {
-        info.title
-    };
-    // A long name is cut short (its middle goes), so the bar keeps room for the meters.
-    let wide = text_width(&painter, title, &font).min(m.u(TITLE_MAX_U));
-    let name = Rect::from_min_size(pos2(x, cy - side / 2.0), vec2(wide, side));
-    widgets::truncated(
-        &painter,
-        name,
-        Align2::LEFT_CENTER,
-        title,
-        font.clone(),
-        text,
-        5,
-    );
-    // A dot after the name: green while saved, the accent with changes.
-    let dot = pos2(name.right() + m.u(0.45), cy);
-    painter.circle_filled(dot, m.u(0.12), if info.saved { PLAY_GREEN } else { accent });
-    x = dot.x + m.u(0.12) + gap * 2.0;
+    if bar.width() >= m.u(DROP_NAME_U) {
+        let title = if info.title.is_empty() {
+            "Untitled"
+        } else {
+            info.title
+        };
+        // A long name is cut short (its middle goes), so the bar keeps room for the meters.
+        let wide = text_width(&painter, title, &font).min(m.u(TITLE_MAX_U));
+        let name = Rect::from_min_size(pos2(x, cy - side / 2.0), vec2(wide, side));
+        widgets::truncated(
+            &painter,
+            name,
+            Align2::LEFT_CENTER,
+            title,
+            font.clone(),
+            text,
+            5,
+        );
+        // A dot after the name: green while saved, the accent with changes.
+        let dot = pos2(name.right() + m.u(0.45), cy);
+        painter.circle_filled(dot, m.u(0.12), if info.saved { PLAY_GREEN } else { accent });
+        x = dot.x + m.u(0.12) + gap * 2.0;
+    }
 
     // The transport: rewind, play, record.
     let rewind = tile_at(x, side);
@@ -279,24 +287,28 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     draw_icon(&painter, rec, IconId::Record, ink, 0.9, m);
     out.arm = r.clicked();
     x = rec.right() + gap;
-    let looped = tile_at(x, side);
-    let r = focus::interact(ui, looped, Id::new("top loop"), Sense::click());
-    let fill = if info.looping { accent } else { raised };
-    round(&painter, looped, hover(ui, &r, fill), 0.28);
-    let ink = if info.looping { ink_on_accent } else { text };
-    draw_icon(&painter, looped, IconId::Loop, ink, 0.9, m);
-    crate::ui::tooltip::tip(ui, looped, "Loop four bars from the playhead", None);
-    out.loop_toggle = r.clicked();
-    x = looped.right() + gap;
-    let click = tile_at(x, side);
-    let r = focus::interact(ui, click, Id::new("top click"), Sense::click());
-    let fill = if info.click { accent } else { raised };
-    round(&painter, click, hover(ui, &r, fill), 0.28);
-    let ink = if info.click { ink_on_accent } else { text };
-    draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
-    crate::ui::tooltip::tip(ui, click, "Metronome", None);
-    out.click_toggle = r.clicked();
-    x = click.right() + gap * 1.4;
+    if bar.width() >= m.u(DROP_LOOP_U) {
+        let looped = tile_at(x, side);
+        let r = focus::interact(ui, looped, Id::new("top loop"), Sense::click());
+        let fill = if info.looping { accent } else { raised };
+        round(&painter, looped, hover(ui, &r, fill), 0.28);
+        let ink = if info.looping { ink_on_accent } else { text };
+        draw_icon(&painter, looped, IconId::Loop, ink, 0.9, m);
+        crate::ui::tooltip::tip(ui, looped, "Loop four bars from the playhead", None);
+        out.loop_toggle = r.clicked();
+        x = looped.right() + gap;
+    }
+    if bar.width() >= m.u(DROP_CLICK_U) {
+        let click = tile_at(x, side);
+        let r = focus::interact(ui, click, Id::new("top click"), Sense::click());
+        let fill = if info.click { accent } else { raised };
+        round(&painter, click, hover(ui, &r, fill), 0.28);
+        let ink = if info.click { ink_on_accent } else { text };
+        draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
+        crate::ui::tooltip::tip(ui, click, "Metronome", None);
+        out.click_toggle = r.clicked();
+        x = click.right() + gap * 1.4;
+    }
 
     // The readouts: tempo (a tap edits it), time signature, position.
     let bpm = format!("{} BPM", info.bpm);
@@ -307,6 +319,9 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         ("top sig", sig, false),
         ("top pos", info.position.clone(), false),
     ] {
+        if name == "top sig" && bar.width() < m.u(DROP_SIG_U) {
+            continue;
+        }
         let w = text_width(&painter, &label, &font) + 2.0 * pad;
         let pill = tile_at(x, w);
         let r = focus::interact(ui, pill, Id::new(name), Sense::click());
