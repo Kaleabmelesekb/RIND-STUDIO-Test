@@ -596,6 +596,8 @@ pub struct MainScreen {
     pub(crate) dock_full: bool,
     /// Rind's look put the keyboard away once, at the start.
     pub(crate) seeded: bool,
+    /// The Fit chip was tapped: the next frame zooms the time to the whole song.
+    fit: bool,
 }
 
 impl MainScreen {
@@ -686,6 +688,12 @@ impl MainScreen {
             let unit = zoom_unit(&app.song.file, m);
             let view = &mut app.song.file.playlist_view;
             self.restore_view(view, unit, track_area, content, m);
+        }
+        // The Fit chip: a beat as wide as the grid over the song, from its start.
+        if std::mem::take(&mut self.fit) {
+            let beat_w = (f64::from(grid.width()) / content.end) as f32;
+            self.zoom = (beat_w / m.u(BEAT_W)).max(f32::EPSILON).log2();
+            self.scroll_x = 0.0;
         }
 
         // Scrolling first: the rows, the clips and the `+` are placed from the new offsets. The view follows the
@@ -987,7 +995,12 @@ impl MainScreen {
     fn ruler_corner(&self, ui: &egui::Ui, app: &AppCtx, ruler: Rect, column: Rect, expanded: bool) {
         let cx = app.cx;
         let (c, m) = (&cx.theme.colors, cx.m);
-        if expanded {
+        if expanded && tokens::styled() {
+            // Rind's look: the song's name is in the top bar; here a Fit chip zooms the time to the song.
+            let rect = fit_rect(ruler, m);
+            let fill = c.module_fill.to_color32();
+            painter_fit(ui, rect, fill, c.text.to_color32(), m);
+        } else if expanded {
             let rect = Rect::from_x_y_ranges(
                 column.left() + m.u(SONG_NAME_X)..=column.right(),
                 ruler.y_range(),
@@ -1017,6 +1030,12 @@ impl MainScreen {
     /// disc above the magnet); faded out, it takes none and the button has them.
     fn snap_input(&mut self, ui: &mut egui::Ui, ruler: Rect, cx: &UiCtx) {
         let m = cx.m;
+        if tokens::styled() && self.column.0 == 1.0 {
+            let fit = fit_rect(ruler, m);
+            let response = focus::interact(ui, fit, Id::new("playlist_fit"), Sense::click());
+            crate::ui::tooltip::tip(ui, fit, "Zoom to the whole song", None);
+            self.fit |= response.clicked();
+        }
         let rect = snap_rect(ruler, m);
         match widgets::snap_touch(ui, Id::new("playlist_snap"), rect, cx) {
             Some(widgets::SnapTouch::Menu) => self.snap_menu = true,
@@ -2413,6 +2432,31 @@ pub fn scale_name(song: &Song) -> Option<String> {
 fn column_step(c: f32, t: f32) -> f32 {
     let c = c + COLUMN_RATE * (t - c);
     if (c - t).abs() < COLUMN_SNAP { t } else { c }
+}
+
+/// The Fit chip's rect in the expanded ruler corner (Rind's look): after the Snap button, a little shorter than the ruler.
+fn fit_rect(ruler: Rect, m: &Metrics) -> Rect {
+    let h = (ruler.height() - m.u(0.4)).max(m.u(1.0));
+    Rect::from_min_size(
+        pos2(
+            ruler.left() + m.u(HEADER_W + 0.3),
+            ruler.center().y - h / 2.0,
+        ),
+        vec2(m.u(2.4), h),
+    )
+}
+
+/// Paints the Fit chip.
+fn painter_fit(ui: &egui::Ui, rect: Rect, fill: Color32, ink: Color32, m: &Metrics) {
+    let painter = ui.painter();
+    painter.rect_filled(rect, tokens::radius(m, tokens::RADIUS_S), fill);
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        "Fit",
+        m.font_id(FontSize::Pt10),
+        ink,
+    );
 }
 
 /// The Snap button's rect in the ruler row's top-left: (x, top, 1.5 U, ruler h − 1 px).
