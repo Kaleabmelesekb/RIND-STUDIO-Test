@@ -133,6 +133,8 @@ pub struct Info<'a> {
     pub position: String,
     /// The audio thread's smoothed load, 0 to 1.
     pub cpu: f32,
+    /// The master's left and right levels on the meters' law, 0 to 1.
+    pub level: [f32; 2],
     pub view: View,
     pub playing: bool,
     pub armed: bool,
@@ -374,6 +376,43 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         };
         let fill = track.with_max_x(track.left() + track.width() * load);
         painter.rect_filled(fill, m.u(0.05), color);
+    }
+    // The master's level, left of the CPU pill: two bars, green, then amber over -12 dB-ish and red near the top.
+    let edge = if cpu.left() > x {
+        cpu.left()
+    } else {
+        seg.left() - gap * 1.5
+    };
+    let level_w = m.u(3.0);
+    let pill = Rect::from_min_size(
+        pos2(edge - gap - level_w, cy - side / 2.0),
+        vec2(level_w, side),
+    );
+    if pill.left() > x {
+        round(&painter, pill, raised, 0.3);
+        let inner = pill.shrink2(vec2(m.u(0.45), m.u(0.5)));
+        let bar_h = (inner.height() - m.u(0.15)) / 2.0;
+        for (i, v) in info.level.into_iter().enumerate() {
+            let top = inner.top() + i as f32 * (bar_h + m.u(0.15));
+            let track = Rect::from_min_size(pos2(inner.left(), top), vec2(inner.width(), bar_h));
+            painter.rect_filled(track, bar_h / 2.0, c.background.to_color32());
+            let v = v.clamp(0.0, 1.0);
+            // Green to 0.7, amber to 0.9, red above: each slice up to the level.
+            for (from, to, color) in [
+                (0.0, 0.7, PLAY_GREEN),
+                (0.7, 0.9, WARN),
+                (0.9, 1.0, REC_RED),
+            ] {
+                if v > from {
+                    let slice = Rect::from_x_y_ranges(
+                        track.left() + track.width() * from
+                            ..=track.left() + track.width() * v.min(to),
+                        track.y_range(),
+                    );
+                    painter.rect_filled(slice, if from == 0.0 { bar_h / 2.0 } else { 0.0 }, color);
+                }
+            }
+        }
     }
     out
 }

@@ -2648,6 +2648,11 @@ impl HoneydewApp {
                         sig.subdivision,
                     ),
                     cpu: self.main_screen.meter.smoothed,
+                    level: {
+                        let meters = app.snapshot.map(|s| s.module_meters.as_slice());
+                        crate::ui::mini_mixer::meter_peaks(meters, 0)
+                            .map(crate::ui::mini_mixer::meter)
+                    },
                     view: self.nav.view,
                     playing: self.main_screen.playing,
                     armed: self.main_screen.armed,
