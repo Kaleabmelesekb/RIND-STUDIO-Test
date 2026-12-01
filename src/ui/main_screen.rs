@@ -598,6 +598,10 @@ pub struct MainScreen {
     pub(crate) seeded: bool,
     /// The Fit chip was tapped: the next frame zooms the time to the whole song.
     fit: bool,
+    /// The go-to-track list is open (the rail's search tile).
+    jump_open: bool,
+    /// A channel the playlist scrolls to on the next frame.
+    jump: Option<usize>,
 }
 
 impl MainScreen {
@@ -606,6 +610,11 @@ impl MainScreen {
         self.dock_open = false;
         // Rind's look keeps the keyboard put away.
         self.dock_full = false;
+    }
+
+    /// Opens the go-to-track list (the rail's search tile).
+    pub(crate) fn open_jump(&mut self) {
+        self.jump_open = true;
     }
 
     /// Opens the add-a-track menu (the rail's `+`).
@@ -688,6 +697,13 @@ impl MainScreen {
             let unit = zoom_unit(&app.song.file, m);
             let view = &mut app.song.file.playlist_view;
             self.restore_view(view, unit, track_area, content, m);
+        }
+        // A pick of the go-to-track list: its track's row at the top.
+        if let Some(channel) = self.jump.take()
+            && let Some(at) = tracks.iter().position(|t| t.channel == channel)
+        {
+            let above: f32 = tracks[..at].iter().map(TrackRow::rows).sum();
+            self.scroll_y = m.round_px(above * self.row_h(m));
         }
         // The Fit chip: a beat as wide as the grid over the song, from its start.
         if std::mem::take(&mut self.fit) {
@@ -937,6 +953,29 @@ impl MainScreen {
         // app setting (#53): its menu's pick is saved with the settings.
         self.snap_input(ui, ruler_area, &cx);
         app.settings.grid_size = self.snap.size;
+        if self.jump_open {
+            let ctx = ui.ctx().clone();
+            let items = jump_items(app.song, self.clips.current_track(app).0);
+            let shown = ctx.content_rect();
+            let result = popup::show(
+                &ctx,
+                Id::new("jump_popup"),
+                shown.center(),
+                shown,
+                &items,
+                &cx,
+            );
+            if let Some(channel) = result.selected {
+                self.clips.make_current_track(app, channel, 0);
+                self.jump = Some(channel);
+            }
+            if result.close {
+                self.jump_open = false;
+            }
+            if result.close || result.selected.is_some() {
+                ctx.request_repaint();
+            }
+        }
         // The playhead knob rides the live playhead on the time ruler's middle line (`timeline::PlayheadKnob`), fading
         // in while the playhead is on the grid and the drum editor's rule holds ([`timeline::knob_shown`]), out
         // otherwise. A tap plays; a drag shows and seeks to the snapped beat above.
@@ -2432,6 +2471,18 @@ pub fn scale_name(song: &Song) -> Option<String> {
 fn column_step(c: f32, t: f32) -> f32 {
     let c = c + COLUMN_RATE * (t - c);
     if (c - t).abs() < COLUMN_SNAP { t } else { c }
+}
+
+/// The go-to-track list: a header, then one item per channel in the playlist's order, the current one marked.
+fn jump_items(song: &Song, current: usize) -> Vec<popup::PopupItem<usize>> {
+    let mut items = vec![popup::PopupItem::header(0, 0, "Go to track")];
+    for (row, channel) in song.playlist().into_iter().enumerate() {
+        let name = song.channels[channel].name.clone();
+        let mut item = popup::PopupItem::new(channel, 0, row + 1, name);
+        item.current = channel == current;
+        items.push(item);
+    }
+    items
 }
 
 /// The Fit chip's rect in the expanded ruler corner (Rind's look): after the Snap button, a little shorter than the ruler.

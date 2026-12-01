@@ -13,6 +13,8 @@ use crate::ui::{UiCtx, focus, tokens, widgets};
 const BAR_U: f32 = 1.75;
 /// A tile's side and a pill's height, in U; the radius of a tile.
 const TILE_U: f32 = 1.3;
+/// The most the project's name takes of the bar, in U.
+const TITLE_MAX_U: f32 = 4.4;
 const PLAY_W_U: f32 = 1.7;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
@@ -45,6 +47,7 @@ pub struct RailInfo {
 pub struct RailOut {
     pub rack: bool,
     pub add: bool,
+    pub search: bool,
     pub keys: bool,
     pub undo: bool,
     pub redo: bool,
@@ -108,6 +111,9 @@ pub fn rail(ui: &mut Ui, rail: Rect, info: &RailInfo, cx: &UiCtx) -> RailOut {
         accent,
     );
     out.add = hit;
+    let (rect, hit) = tile(ui, "Go to track", false, true);
+    draw_icon(&painter, rect, IconId::Search, text, 0.9, m);
+    out.search = hit;
     let (rect, hit) = tile(ui, "Keyboard", info.keys, true);
     let ink = if info.keys { accent } else { text };
     draw_icon(&painter, rect, IconId::Piano, ink, 0.9, m);
@@ -133,6 +139,8 @@ pub struct Info<'a> {
     pub position: String,
     /// The audio thread's smoothed load, 0 to 1.
     pub cpu: f32,
+    /// The master's left and right levels on the meters' law, 0 to 1.
+    pub level: [f32; 2],
     pub view: View,
     pub playing: bool,
     pub armed: bool,
@@ -228,9 +236,20 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     } else {
         info.title
     };
-    let t = painter.text(pos2(x, cy), Align2::LEFT_CENTER, title, font.clone(), text);
+    // A long name is cut short (its middle goes), so the bar keeps room for the meters.
+    let wide = text_width(&painter, title, &font).min(m.u(TITLE_MAX_U));
+    let name = Rect::from_min_size(pos2(x, cy - side / 2.0), vec2(wide, side));
+    widgets::truncated(
+        &painter,
+        name,
+        Align2::LEFT_CENTER,
+        title,
+        font.clone(),
+        text,
+        5,
+    );
     // A dot after the name: green while saved, the accent with changes.
-    let dot = pos2(t.right() + m.u(0.45), cy);
+    let dot = pos2(name.right() + m.u(0.45), cy);
     painter.circle_filled(dot, m.u(0.12), if info.saved { PLAY_GREEN } else { accent });
     x = dot.x + m.u(0.12) + gap * 2.0;
 
@@ -277,12 +296,12 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     draw_icon(&painter, click, IconId::TempoTap, ink, 0.9, m);
     crate::ui::tooltip::tip(ui, click, "Metronome", None);
     out.click_toggle = r.clicked();
-    x = click.right() + gap * 2.0;
+    x = click.right() + gap * 1.4;
 
     // The readouts: tempo (a tap edits it), time signature, position.
     let bpm = format!("{} BPM", info.bpm);
     let sig = format!("{}/4", info.beats);
-    let pad = m.u(0.45);
+    let pad = m.u(0.32);
     for (name, label, tap) in [
         ("top bpm", bpm, true),
         ("top sig", sig, false),
@@ -352,11 +371,54 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
             vec2(w, side),
         )
     };
-    let labelled = place(full).left() > x;
-    let cpu = place(if labelled { full } else { compact });
+    // The master's level rides at the pill's left when the bar has room: two thin bars, one a channel.
+    let level_w = m.u(1.25);
+    let (labelled, with_level) = [(true, true), (false, true), (true, false), (false, false)]
+        .into_iter()
+        .find(|&(label, level)| {
+            let w = if label { full } else { compact } + if level { level_w } else { 0.0 };
+            place(w).left() > x
+        })
+        .unwrap_or((false, false));
+    let width = if labelled { full } else { compact } + if with_level { level_w } else { 0.0 };
+    let cpu = place(width);
     if cpu.left() > x {
         round(&painter, cpu, raised, 0.3);
-        let (l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
+        let (mut l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
+        if with_level {
+            let inner = Rect::from_min_size(
+                pos2(l, cpu.top() + m.u(0.45)),
+                vec2(level_w - m.u(0.4), cpu.height() - m.u(0.9)),
+            );
+            let bar_h = (inner.height() - m.u(0.15)) / 2.0;
+            for (i, v) in info.level.into_iter().enumerate() {
+                let top = inner.top() + i as f32 * (bar_h + m.u(0.15));
+                let track =
+                    Rect::from_min_size(pos2(inner.left(), top), vec2(inner.width(), bar_h));
+                painter.rect_filled(track, bar_h / 2.0, c.background.to_color32());
+                let v = v.clamp(0.0, 1.0);
+                // Green to 0.7, amber to 0.9, red above: each slice up to the level.
+                for (from, to, color) in [
+                    (0.0, 0.7, PLAY_GREEN),
+                    (0.7, 0.9, WARN),
+                    (0.9, 1.0, REC_RED),
+                ] {
+                    if v > from {
+                        let (a, b) = (
+                            track.left() + track.width() * from,
+                            track.left() + track.width() * v.min(to),
+                        );
+                        let slice = Rect::from_x_y_ranges(a..=b, track.y_range());
+                        painter.rect_filled(
+                            slice,
+                            if from == 0.0 { bar_h / 2.0 } else { 0.0 },
+                            color,
+                        );
+                    }
+                }
+            }
+            l += level_w;
+        }
         if labelled {
             painter.text(pos2(l, cy), Align2::LEFT_CENTER, "CPU", small, dim);
         }

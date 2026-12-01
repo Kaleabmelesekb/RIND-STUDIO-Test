@@ -2648,6 +2648,11 @@ impl HoneydewApp {
                         sig.subdivision,
                     ),
                     cpu: self.main_screen.meter.smoothed,
+                    level: {
+                        let meters = app.snapshot.map(|s| s.module_meters.as_slice());
+                        crate::ui::mini_mixer::meter_peaks(meters, 0)
+                            .map(crate::ui::mini_mixer::meter)
+                    },
                     view: self.nav.view,
                     playing: self.main_screen.playing,
                     armed: self.main_screen.armed,
@@ -2674,6 +2679,9 @@ impl HoneydewApp {
                 self.main_screen.panel_hidden ^= side.keys;
                 if side.add {
                     self.main_screen.open_add_channel();
+                }
+                if side.search {
+                    self.main_screen.open_jump();
                 }
                 if side.undo {
                     actions.step = Some(Step::Undo);
