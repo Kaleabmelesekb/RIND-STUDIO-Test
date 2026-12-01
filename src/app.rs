@@ -2680,6 +2680,9 @@ impl HoneydewApp {
                 if side.add {
                     self.main_screen.open_add_channel();
                 }
+                if side.search {
+                    self.main_screen.open_jump();
+                }
                 if side.undo {
                     actions.step = Some(Step::Undo);
                 } else if side.redo {

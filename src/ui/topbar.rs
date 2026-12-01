@@ -45,6 +45,7 @@ pub struct RailInfo {
 pub struct RailOut {
     pub rack: bool,
     pub add: bool,
+    pub search: bool,
     pub keys: bool,
     pub undo: bool,
     pub redo: bool,
@@ -108,6 +109,9 @@ pub fn rail(ui: &mut Ui, rail: Rect, info: &RailInfo, cx: &UiCtx) -> RailOut {
         accent,
     );
     out.add = hit;
+    let (rect, hit) = tile(ui, "Go to track", false, true);
+    draw_icon(&painter, rect, IconId::Search, text, 0.9, m);
+    out.search = hit;
     let (rect, hit) = tile(ui, "Keyboard", info.keys, true);
     let ink = if info.keys { accent } else { text };
     draw_icon(&painter, rect, IconId::Piano, ink, 0.9, m);
