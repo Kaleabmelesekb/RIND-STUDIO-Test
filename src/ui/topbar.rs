@@ -13,6 +13,8 @@ use crate::ui::{UiCtx, focus, tokens, widgets};
 const BAR_U: f32 = 1.75;
 /// A tile's side and a pill's height, in U; the radius of a tile.
 const TILE_U: f32 = 1.3;
+/// The most the project's name takes of the bar, in U.
+const TITLE_MAX_U: f32 = 4.4;
 const PLAY_W_U: f32 = 1.7;
 /// The play tile's green and the record's red, as in the design.
 const PLAY_GREEN: Color32 = Color32::from_rgb(0x3F, 0xC9, 0x8A);
@@ -234,9 +236,20 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     } else {
         info.title
     };
-    let t = painter.text(pos2(x, cy), Align2::LEFT_CENTER, title, font.clone(), text);
+    // A long name is cut short (its middle goes), so the bar keeps room for the meters.
+    let wide = text_width(&painter, title, &font).min(m.u(TITLE_MAX_U));
+    let name = Rect::from_min_size(pos2(x, cy - side / 2.0), vec2(wide, side));
+    widgets::truncated(
+        &painter,
+        name,
+        Align2::LEFT_CENTER,
+        title,
+        font.clone(),
+        text,
+        5,
+    );
     // A dot after the name: green while saved, the accent with changes.
-    let dot = pos2(t.right() + m.u(0.45), cy);
+    let dot = pos2(name.right() + m.u(0.45), cy);
     painter.circle_filled(dot, m.u(0.12), if info.saved { PLAY_GREEN } else { accent });
     x = dot.x + m.u(0.12) + gap * 2.0;
 
@@ -359,7 +372,7 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         )
     };
     // The master's level rides at the pill's left when the bar has room: two thin bars, one a channel.
-    let level_w = m.u(1.9);
+    let level_w = m.u(1.4);
     let (labelled, with_level) = [(true, true), (false, true), (true, false), (false, false)]
         .into_iter()
         .find(|&(label, level)| {
