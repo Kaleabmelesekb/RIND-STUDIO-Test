@@ -100,5 +100,22 @@ fn render_screens() {
     rig.app.navigate(Nav::Show(View::Playlist));
     shoot(&mut rig, &dir, "11-phone");
 
+    // The Classic theme: the hardware-style look on the same layout.
+    rig.screen = egui::vec2(1170.0, 540.0);
+    rig.app.settings.theme = crate::theme::CLASSIC_THEME_ID as _;
+    rig.app.navigate(Nav::Show(View::Playlist));
+    shoot(&mut rig, &dir, "12-classic-playlist");
+    rig.app.navigate(Nav::Show(View::Mixer));
+    shoot(&mut rig, &dir, "13-classic-mixer");
+    rig.app.navigate(Nav::Show(View::Playlist));
+    rig.app.main_screen.dock = DockTab::Clip;
+    rig.app.main_screen.dock_full = false;
+    rig.app.main_screen.split.target = 0.5;
+    rig.app.navigate(Nav::Edit(synth));
+    shoot(&mut rig, &dir, "14-classic-roll");
+    rig.app.settings.theme = 0;
+    rig.frame(vec![]);
+
     crate::ui::tokens::screenshots::set(false);
+    crate::ui::tokens::set_classic(false);
 }

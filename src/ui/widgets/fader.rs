@@ -96,6 +96,21 @@ pub fn fader(
             p.cap.x_range().expand(m.u(0.12)),
             p.track.y_range().expand(m.u(0.9)),
         );
+        if crate::ui::tokens::classic() {
+            // Classic: a squarer slot with the scale's ticks, the channel's colour in the groove, a bevelled cap.
+            let r = crate::ui::tokens::soften(slot.width() / 2.0);
+            painter.rect_filled(slot, r, colors.background.to_color32());
+            for tick in p.ticks {
+                painter.rect_filled(tick, 0.0, colors.menu_fill.to_color32());
+            }
+            painter.rect_filled(p.track, 0.0, colors.control_fill.to_color32());
+            painter.rect_filled(p.fill, 0.0, c.channel);
+            let cap_r = crate::ui::tokens::soften(m.u(0.28));
+            crate::ui::tokens::face(painter, p.cap, cap_r, colors.text.to_color32());
+            let line = p.cap_line.shrink2(vec2(m.u(0.1), 0.0));
+            painter.rect_filled(line, 0.0, colors.background.to_color32());
+            return response;
+        }
         painter.rect_filled(slot, slot.width() / 2.0, colors.background.to_color32());
         let groove = p.track.expand2(vec2(m.t() * 0.5, 0.0));
         painter.rect_filled(groove, groove.width() / 2.0, colors.menu_fill.to_color32());

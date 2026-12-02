@@ -405,7 +405,7 @@ pub fn ribbon(
             fill
         };
         let radius = tokens::radius(m, tokens::RADIUS_M);
-        ui.painter().rect_filled(rect, radius, fill);
+        tokens::face(ui.painter(), rect, radius, fill);
         crate::ui::tooltip::tip(ui, rect, "Close the dock", Some("close"));
         draw_icon(
             ui.painter(),
@@ -430,7 +430,7 @@ pub fn ribbon(
         sw: r,
         se: r,
     };
-    ui.painter().rect_filled(rect, radius, fill);
+    tokens::face(ui.painter(), rect, radius, fill);
     let ink = c.best_contrasting(color, &c.contrast_candidates());
     crate::ui::tooltip::tip(ui, rect, "Close/Resize editor", Some("close"));
     draw_icon(

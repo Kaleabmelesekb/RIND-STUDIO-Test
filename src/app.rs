@@ -462,7 +462,11 @@ impl HoneydewApp {
             settings.mcp_token = token;
         }
         let mut app = Self {
-            theme: settings.theme(),
+            theme: {
+                let theme = settings.theme();
+                crate::ui::tokens::set_classic(theme.id == crate::theme::CLASSIC_THEME_ID);
+                theme
+            },
             routing: storage.as_deref().map(Routing::load).unwrap_or_default(),
             settings_saved: settings.clone(),
             settings,
@@ -546,6 +550,7 @@ impl HoneydewApp {
         if self.settings != self.settings_saved {
             let theme = self.settings.theme();
             if self.theme != theme {
+                crate::ui::tokens::set_classic(theme.id == crate::theme::CLASSIC_THEME_ID);
                 self.theme = theme;
             }
             // The click level, heard at once (the engine keeps one level for REC's clicks and the flag's).

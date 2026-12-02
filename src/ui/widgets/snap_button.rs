@@ -56,7 +56,7 @@ pub fn paint_snap_button(painter: &Painter, cell: Rect, (on, ink): (bool, Color3
                 c.text.to_color32().gamma_multiply(0.55),
             )
         };
-        painter.rect_filled(tile, tokens::radius(cx.m, tokens::RADIUS_S), fill);
+        tokens::face(painter, tile, tokens::radius(cx.m, tokens::RADIUS_S), fill);
         let icon = if on { IconId::Snap } else { IconId::SnapOff };
         draw_icon(painter, tile, icon, ink, ICON, cx.m);
         return;
