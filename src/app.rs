@@ -2519,10 +2519,18 @@ impl HoneydewApp {
                                     split::DockTab::Clip => match view {
                                         Some(view) => {
                                             navs.extend(self.slots.view(view, ui, &mut app));
-                                            if let Some((r, (rect, _))) = panel
-                                                && crate::ui::inspector::show(ui, rect, &mut app, r)
-                                            {
-                                                app.song_edited(true);
+                                            if let Some((r, (rect, _))) = panel {
+                                                let playhead =
+                                                    app.snapshot.map_or(0, |s| s.transport_tick);
+                                                let out = crate::ui::inspector::show(
+                                                    ui, rect, &mut app, r, playhead,
+                                                );
+                                                if out.edited {
+                                                    app.song_edited(true);
+                                                }
+                                                if out.delete {
+                                                    self.main_screen.clips.delete(&mut app, &[r]);
+                                                }
                                             }
                                         }
                                         None => {

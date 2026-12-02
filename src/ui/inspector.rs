@@ -46,6 +46,18 @@ enum Op {
     FadeOut(f64),
     Mute,
     Duplicate,
+    /// Splits the clip at the playhead.
+    Split,
+    Delete,
+}
+
+/// What the inspector asks of the app after a frame.
+#[derive(Default)]
+pub struct Out {
+    /// The song changed.
+    pub edited: bool,
+    /// The clip is to be deleted (the playlist's own delete, which notes what that left empty).
+    pub delete: bool,
 }
 
 /// A beat count as text: whole numbers plain, else two decimals.
@@ -88,7 +100,7 @@ fn apply(clip: &mut Clip, op: Op) -> bool {
             *slot = next;
             changed
         }
-        Op::Duplicate => false,
+        Op::Duplicate | Op::Split | Op::Delete => false,
     }
 }
 
@@ -156,8 +168,8 @@ fn heading(painter: &Painter, at: Rect, text: &str, look: &Look, m: &Metrics) {
     );
 }
 
-/// Draws the inspector of clip `r` in `rect`; applies a tap's edit and reports it. Whether the song changed.
-pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef) -> bool {
+/// Draws the inspector of clip `r` in `rect`; applies a tap's edit and reports it. `playhead` is where Split cuts.
+pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64) -> Out {
     let cx: &UiCtx = &app.cx;
     let (colors, m) = (&cx.theme.colors, cx.m);
     let look = Look {
@@ -170,13 +182,16 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef) -> bool {
     };
     let per_bar = app.song.time_sig.bar_beats();
     let Some(channel) = app.song.channels.get(r.channel) else {
-        return false;
+        return Out::default();
     };
     let kind = channel.lanes.get(r.lane).map(|l| l.kind);
     let stripe = crate::theme::channel_color(channel.hue, cx.theme).to_color32();
     let Some(clip) = clips::find(app.song, r) else {
-        return false;
+        return Out::default();
     };
+    let at = playhead as f64;
+    let inside =
+        f64::from(clip.start_tick) < at && at < f64::from(clip.start_tick) + clip.visible_ticks();
     let (muted, notes) = (clip.muted, clip_ops::has_notes(clip));
     let (fade_in, fade_out) = clip.fades();
     let title = match kind {
@@ -337,12 +352,27 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef) -> bool {
                     ("Duplicate".to_owned(), Op::Duplicate, false, true),
                 ],
             );
+            chips(
+                ui,
+                "c2",
+                &[
+                    ("Split here".to_owned(), Op::Split, false, inside),
+                    ("Delete".to_owned(), Op::Delete, false, true),
+                ],
+            );
         });
 
     let Some(op) = op else {
-        return false;
+        return Out::default();
     };
-    match op {
+    let mut delete = false;
+    let edited = match op {
+        Op::Delete => {
+            delete = true;
+            false
+        }
+        Op::Split => clips::lane_mut(app.song, r.channel, r.lane)
+            .is_some_and(|lane| clips::slice(lane, r.id, playhead).is_some()),
         Op::Duplicate => {
             let grid = f64::from(per_bar * PPQ);
             let copies = clips::copy_clips(app.song, &[r], grid);
@@ -359,7 +389,8 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef) -> bool {
             !copies.is_empty()
         }
         op => clips::find_mut(app.song, r).is_some_and(|clip| apply(clip, op)),
-    }
+    };
+    Out { edited, delete }
 }
 
 #[cfg(test)]
