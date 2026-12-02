@@ -1581,7 +1581,7 @@ impl Clips {
     }
 
     /// Deletes the clips `targets` and deselects, one final edit, noting what that left empty ([`emptied`]).
-    fn delete(&mut self, app: &mut AppCtx, targets: &[ClipRef]) {
+    pub(crate) fn delete(&mut self, app: &mut AppCtx, targets: &[ClipRef]) {
         for r in targets {
             if let Some(lane) = lane_mut(app.song, r.channel, r.lane) {
                 delete_clip(lane, r.id);
@@ -2139,7 +2139,7 @@ fn move_clips(song: &mut Song, moves: &[(ClipRef, (usize, usize))]) -> Vec<ClipR
         .collect()
 }
 
-fn lane_mut(song: &mut Song, channel: usize, lane: usize) -> Option<&mut Lane> {
+pub(crate) fn lane_mut(song: &mut Song, channel: usize, lane: usize) -> Option<&mut Lane> {
     song.channels.get_mut(channel)?.lanes.get_mut(lane)
 }
 

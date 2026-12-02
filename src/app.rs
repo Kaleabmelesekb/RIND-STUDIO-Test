@@ -2519,10 +2519,18 @@ impl HoneydewApp {
                                     split::DockTab::Clip => match view {
                                         Some(view) => {
                                             navs.extend(self.slots.view(view, ui, &mut app));
-                                            if let Some((r, (rect, _))) = panel
-                                                && crate::ui::inspector::show(ui, rect, &mut app, r)
-                                            {
-                                                app.song_edited(true);
+                                            if let Some((r, (rect, _))) = panel {
+                                                let playhead =
+                                                    app.snapshot.map_or(0, |s| s.transport_tick);
+                                                let out = crate::ui::inspector::show(
+                                                    ui, rect, &mut app, r, playhead,
+                                                );
+                                                if out.edited {
+                                                    app.song_edited(true);
+                                                }
+                                                if out.delete {
+                                                    self.main_screen.clips.delete(&mut app, &[r]);
+                                                }
                                             }
                                         }
                                         None => {
@@ -2704,6 +2712,7 @@ impl HoneydewApp {
                         None => Some((at, at.saturating_add(4 * bar))),
                     };
                 }
+                self.main_screen.performance_tap |= top.performance;
                 if top.click_toggle {
                     let (on, level) = (!app.audio.metronome_flag(), app.settings.metronome_level);
                     app.audio.send(AudioCommand::MetronomeFlag { on, level });

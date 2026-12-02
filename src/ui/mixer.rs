@@ -400,7 +400,14 @@ pub fn show(
                     continue;
                 }
                 _ => {
-                    let ink = if state.selected == Some(i) {
+                    let ink = if state.selected == Some(i) && tokens::styled() {
+                        // Rind's look: a tinted, rounded tile; the icon keeps the channel colour.
+                        let tile = r.shrink2(vec2(m.u(0.3), m.u(0.12)));
+                        let tint = color.gamma_multiply(0.22);
+                        ui.painter()
+                            .rect_filled(tile, tokens::radius(m, tokens::RADIUS_S), tint);
+                        color
+                    } else if state.selected == Some(i) {
                         ui.painter().rect_filled(r, 0.0, color);
                         colors.background.to_color32()
                     } else {
