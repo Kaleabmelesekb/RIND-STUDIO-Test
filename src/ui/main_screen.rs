@@ -565,6 +565,8 @@ pub struct MainScreen {
     pub meter: Load,
     /// The CPU/RAM readout was tapped: the app opens PROJECT scrolled to the Performance block, once.
     pub performance_tap: bool,
+    /// The top bar's position reads minutes and seconds, not bars and beats.
+    pub clock: bool,
     /// The keyboard panel (transport bar and keyboard) is hidden: the transport's ↘ hid it, and the `↖` shows it
     /// again ([`Self::show_keyboard_button`]).
     pub panel_hidden: bool,
