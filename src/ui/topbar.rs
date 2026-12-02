@@ -167,6 +167,8 @@ pub struct Out {
     pub loop_toggle: bool,
     /// The metronome tile was tapped.
     pub click_toggle: bool,
+    /// The CPU pill was tapped: the Performance block of PROJECT.
+    pub performance: bool,
     pub nav: Option<Nav>,
 }
 
@@ -398,7 +400,15 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
     let width = if labelled { full } else { compact } + if with_level { level_w } else { 0.0 };
     let cpu = place(width);
     if cpu.left() > x {
-        round(&painter, cpu, raised, 0.3);
+        let r = focus::interact(ui, cpu, Id::new("top cpu"), Sense::click());
+        round(&painter, cpu, hover(ui, &r, raised), 0.3);
+        crate::ui::tooltip::tip(
+            ui,
+            cpu,
+            "CPU and master level; tap for the performance monitor",
+            None,
+        );
+        out.performance = r.clicked();
         let (mut l, r) = (cpu.left() + m.u(0.45), cpu.right() - m.u(0.45));
         if with_level {
             let inner = Rect::from_min_size(

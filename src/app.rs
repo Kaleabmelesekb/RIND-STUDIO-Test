@@ -2704,6 +2704,7 @@ impl HoneydewApp {
                         None => Some((at, at.saturating_add(4 * bar))),
                     };
                 }
+                self.main_screen.performance_tap |= top.performance;
                 if top.click_toggle {
                     let (on, level) = (!app.audio.metronome_flag(), app.settings.metronome_level);
                     app.audio.send(AudioCommand::MetronomeFlag { on, level });
