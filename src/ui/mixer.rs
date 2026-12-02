@@ -466,7 +466,7 @@ fn chip(ui: &mut Ui, cx: &UiCtx, c: &Control, value: &mut f32, label: &str) -> b
     } else {
         colors.menu_fill.to_color32()
     };
-    ui.painter().rect_filled(square, m.u(0.2), fill);
+    tokens::face(ui.painter(), square, tokens::soften(m.u(0.2)), fill);
     let ink = if on {
         colors.background.to_color32()
     } else {
@@ -490,7 +490,7 @@ fn card(
     let (m, c) = (cx.m, &cx.theme.colors);
     let outer = strip.shrink2(vec2(m.u(0.09), m.u(0.1)));
     let radius = tokens::radius(m, tokens::RADIUS_L);
-    painter.rect_filled(outer, radius, c.control_fill.to_color32());
+    tokens::face(painter, outer, radius, c.control_fill.to_color32());
     let line = if selected {
         c.accent.to_color32()
     } else {

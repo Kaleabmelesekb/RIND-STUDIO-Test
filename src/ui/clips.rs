@@ -181,7 +181,7 @@ pub(crate) const CORNER: f32 = 0.0;
 /// A clip box's corner radius: square in the tests, rounded in Rind's look.
 fn corner(m: &Metrics) -> f32 {
     if crate::ui::tokens::styled() {
-        m.u(0.2)
+        crate::ui::tokens::soften(m.u(0.2))
     } else {
         m.u(CORNER)
     }

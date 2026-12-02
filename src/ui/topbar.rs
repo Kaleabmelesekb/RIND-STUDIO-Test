@@ -204,7 +204,8 @@ fn text_width(painter: &Painter, text: &str, font: &eframe::egui::FontId) -> f32
 
 /// A rounded fill; the radius is a fraction of the shorter side, 0.5 being a pill.
 fn round(painter: &Painter, rect: Rect, fill: Color32, k: f32) {
-    painter.rect_filled(rect, rect.width().min(rect.height()) * k, fill);
+    let radius = crate::ui::tokens::soften(rect.width().min(rect.height()) * k);
+    crate::ui::tokens::face(painter, rect, radius, fill);
 }
 
 /// Draws the bar in `bar` (the window's top) and returns what was tapped.

@@ -249,7 +249,7 @@ impl RawTheme {
     }
 }
 
-/// The 10 built-in themes, in ID order 0..=9.
+/// The 11 built-in themes, in ID order 0..=10.
 pub fn builtin_themes() -> Vec<Theme> {
     // [background, controlFill, moduleFill, menuFill, text, accent]
     type Main = [u32; 6];
@@ -380,6 +380,15 @@ pub fn builtin_themes() -> Vec<Theme> {
             Some([0xFFFFFF, 0x2A2A2A, 0xDADADA, 0x9C9C9C]),
             Some([0.80, 0.50, 0.70, 0.55]),
         ),
+        // Classic: a hardware console's warm grey, bevelled faces and an orange accent; with it the app draws small
+        // corners and ticked faders ([`crate::ui::tokens::classic`]).
+        row(
+            CLASSIC_THEME_ID,
+            "Classic",
+            [0x26272A, 0x3A3C40, 0x45484D, 0x575B61, 0xDEDCD4, 0xFF9A1F],
+            Some([0xF4F1E8, 0x16171A, 0x9C9A92, 0x4B4D52]),
+            Some([0.90, 0.58, 0.90, 0.40]),
+        ),
     ]
     .into_iter()
     .map(RawTheme::resolve)
@@ -389,8 +398,10 @@ pub fn builtin_themes() -> Vec<Theme> {
 /// The user folder's folder of theme files, each `<name>.json` in the theme JSON: the theme creator's `Save` writes
 /// there, and the `Theme:` list shows them after the built-ins.
 pub const THEMES_FOLDER: &str = "My Themes";
-/// The id a user theme is saved with, the first after the built-ins (ids 0..=9).
-pub const USER_THEME_ID: u32 = 10;
+/// The id a user theme is saved with, the first after the built-ins (ids 0..=10).
+pub const USER_THEME_ID: u32 = 11;
+/// The Classic theme's id: the app wears the hardware-style look ([`crate::ui::tokens::classic`]) while it is in use.
+pub const CLASSIC_THEME_ID: u32 = 10;
 
 /// The theme in the file `bytes` (`Load themes`, `Import`): what it leaves out falls back to the defaults, and a file
 /// without a name takes `stem`, its own. Not JSON, a colour that is no `RRGGBB`, or no colours or options at all, is
@@ -494,10 +505,11 @@ mod tests {
     #[test]
     fn builtins_are_numbered_in_order_and_unknown_id_is_flat_industrial() {
         let themes = builtin_themes();
-        assert_eq!(themes.len(), 10);
+        assert_eq!(themes.len(), 11);
         assert!(themes.iter().enumerate().all(|(i, t)| t.id == i as u32));
         assert_eq!(themes[7].name, "High Contrast A");
-        assert_eq!(theme_by_id(10).id, 0);
+        assert_eq!(theme_by_id(10).name, "Classic");
+        assert_eq!(theme_by_id(11).id, 0);
         assert_eq!(theme_by_id(u32::MAX).name, "Flat Industrial");
         // A theme that sets its own keys and options: Deep Purple.
         let deep = &themes[1];
