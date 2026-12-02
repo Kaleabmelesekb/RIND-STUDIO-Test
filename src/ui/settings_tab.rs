@@ -1629,10 +1629,11 @@ mod tests {
                 "Mint",
                 "High Contrast A",
                 "High Contrast B",
-                "Live Light"
+                "Live Light",
+                "Classic"
             ]
         );
-        assert_eq!(values(Choice::Theme), (0..10).collect::<Vec<_>>());
+        assert_eq!(values(Choice::Theme), (0..11).collect::<Vec<_>>());
         assert_eq!(labels(Choice::Animation), ["Full", "Reduced", "Minimal"]);
         assert_eq!(values(Choice::Animation), [0, 1, 2]);
         // The buttons show the current item.
