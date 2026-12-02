@@ -2650,11 +2650,15 @@ impl HoneydewApp {
                     title: &app.song.title,
                     bpm: crate::ui::tempo::transport_bpm_text(input.bpm),
                     beats: sig.beats_per_bar.max(1),
-                    position: crate::ui::topbar::position_text(
-                        tick,
-                        sig.beats_per_bar,
-                        sig.subdivision,
-                    ),
+                    position: if self.main_screen.clock {
+                        let moves = app.song.channels.first().is_some_and(|c| {
+                            (c.lanes.iter()).any(|l| l.target == Some(crate::song::TEMPO_TARGET))
+                        });
+                        let text = crate::ui::topbar::time_text(tick, app.song.tempo_bpm);
+                        if moves { format!("~{text}") } else { text }
+                    } else {
+                        crate::ui::topbar::position_text(tick, sig.beats_per_bar, sig.subdivision)
+                    },
                     cpu: self.main_screen.meter.smoothed,
                     level: {
                         let meters = app.snapshot.map(|s| s.module_meters.as_slice());
@@ -2713,6 +2717,7 @@ impl HoneydewApp {
                     };
                 }
                 self.main_screen.performance_tap |= top.performance;
+                self.main_screen.clock ^= top.position_toggle;
                 if top.click_toggle {
                     let (on, level) = (!app.audio.metronome_flag(), app.settings.metronome_level);
                     app.audio.send(AudioCommand::MetronomeFlag { on, level });

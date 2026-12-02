@@ -169,6 +169,8 @@ pub struct Out {
     pub click_toggle: bool,
     /// The CPU pill was tapped: the Performance block of PROJECT.
     pub performance: bool,
+    /// The position pill was tapped: bars and beats, or minutes and seconds.
+    pub position_toggle: bool,
     pub nav: Option<Nav>,
 }
 
@@ -179,6 +181,18 @@ pub fn position_text(tick: u64, beats: u8, steps: u8) -> String {
     let beat = tick / ppq;
     let step = (tick % ppq) * steps / ppq;
     format!("{:03}.{}.{}", beat / beats + 1, beat % beats + 1, step + 1)
+}
+
+/// `tick` as `m:ss.d` at a steady `bpm`: the song's own tempo, which a tempo automation moves, so it reads as an
+/// estimate then. A tempo that is none (not finite, or ≤ 0) reads `0:00.0`.
+pub fn time_text(tick: u64, bpm: f64) -> String {
+    let beats = tick as f64 / f64::from(crate::song::PPQ);
+    let tenths = if bpm.is_finite() && bpm > 0.0 {
+        (beats * 60.0 / bpm * 10.0).round() as u64
+    } else {
+        0
+    };
+    format!("{}:{:02}.{}", tenths / 600, tenths / 10 % 60, tenths % 10)
 }
 
 fn text_width(painter: &Painter, text: &str, font: &eframe::egui::FontId) -> f32 {
@@ -327,7 +341,11 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         let w = text_width(&painter, &label, &font) + 2.0 * pad;
         let pill = tile_at(x, w);
         let r = focus::interact(ui, pill, Id::new(name), Sense::click());
-        let fill = if tap { hover(ui, &r, raised) } else { raised };
+        let fill = if tap || name == "top pos" {
+            hover(ui, &r, raised)
+        } else {
+            raised
+        };
         round(&painter, pill, fill, 0.3);
         painter.text(
             pill.center(),
@@ -338,6 +356,11 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
         );
         if tap && r.clicked() {
             out.nav = Some(Nav::Toggle(Overlay::TempoEditor));
+        }
+        if name == "top pos" {
+            let r = r.on_hover_cursor(eframe::egui::CursorIcon::PointingHand);
+            crate::ui::tooltip::tip(ui, pill, "Position: tap for bars or time", None);
+            out.position_toggle = r.clicked();
         }
         x = pill.right() + gap;
     }
@@ -468,6 +491,20 @@ pub fn show(ui: &mut Ui, bar: Rect, info: &Info, cx: &UiCtx) -> Out {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_clock_reads_minutes_seconds_and_tenths_at_the_tempo() {
+        let ppq = u64::from(crate::song::PPQ);
+        assert_eq!(time_text(0, 120.0), "0:00.0");
+        // 120 BPM: a beat is half a second.
+        assert_eq!(time_text(ppq, 120.0), "0:00.5");
+        assert_eq!(time_text(4 * ppq, 120.0), "0:02.0");
+        assert_eq!(time_text(130 * ppq, 120.0), "1:05.0");
+        assert_eq!(time_text(ppq, 60.0), "0:01.0");
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(time_text(ppq, bad), "0:00.0");
+        }
+    }
 
     #[test]
     fn the_position_counts_bars_beats_and_steps_from_one() {
