@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn humanize_loosens_starts_and_velocities_a_little_and_the_same_way_each_time() {
         let notes: Vec<Event> = (0..8)
-            .map(|i| note_at(i * 128 + 64, 0.25, 60 + i as u8))
+            .map(|i| note_at(i * 64 + 32, 0.25, 60 + i as u8))
             .collect();
         let mut a = clip_with(&notes);
         let mut b = clip_with(&notes);
