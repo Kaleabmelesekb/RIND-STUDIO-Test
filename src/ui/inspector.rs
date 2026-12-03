@@ -303,7 +303,7 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64
                     "n1",
                     &[
                         (
-                            "Quantize 1/16".to_owned(),
+                            "Quantize".to_owned(),
                             Op::Note(NoteOp::Quantize),
                             false,
                             notes,
