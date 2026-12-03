@@ -113,6 +113,10 @@ fn render_screens() {
     rig.app.main_screen.panel_hidden = true;
     rig.app.main_screen.split.target = 0.0;
     shoot(&mut rig, &dir, "15-chain");
+    // The whole chain in view at once: a very wide screen.
+    rig.screen = egui::vec2(4800.0, 540.0);
+    shoot(&mut rig, &dir, "16-chain-wide");
+    rig.screen = egui::vec2(1170.0, 540.0);
     rig.app.main_screen.dock_full = false;
     rig.app.main_screen.panel_hidden = false;
     rig.app.main_screen.split.target = 0.5;
