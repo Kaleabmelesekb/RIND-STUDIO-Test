@@ -46,6 +46,8 @@ pub struct RailInfo {
     pub rack_open: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// Something was played on the current track that Catch can make a clip of.
+    pub catch: bool,
 }
 
 /// What the rail's tiles were tapped for.
@@ -57,6 +59,7 @@ pub struct RailOut {
     pub keys: bool,
     pub undo: bool,
     pub redo: bool,
+    pub catch: bool,
 }
 
 /// The left rail in `rail`: the rack, a new track, the keyboard, undo and redo, as tiles down the window's left side.
@@ -124,6 +127,19 @@ pub fn rail(ui: &mut Ui, rail: Rect, info: &RailInfo, cx: &UiCtx) -> RailOut {
     let ink = if info.keys { accent } else { text };
     draw_icon(&painter, rect, IconId::Piano, ink, 0.9, m);
     out.keys = hit;
+    let (rect, hit) = tile(ui, "Catch what you just played", info.catch, true);
+    let ring = rect.width() * 0.3;
+    let t = m.u(0.1).max(1.5);
+    let ink = if info.catch {
+        accent
+    } else {
+        text.gamma_multiply(0.6)
+    };
+    painter.circle_stroke(rect.center(), ring, Stroke::new(t, ink));
+    if info.catch {
+        painter.circle_filled(rect.center(), ring * 0.55, accent);
+    }
+    out.catch = hit;
     let (rect, hit) = tile(ui, "Undo", false, info.can_undo);
     let dim = text.gamma_multiply(if info.can_undo { 1.0 } else { 0.3 });
     draw_icon(&painter, rect, IconId::Undo, dim, 0.9, m);

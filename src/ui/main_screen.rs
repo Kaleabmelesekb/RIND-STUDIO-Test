@@ -339,6 +339,8 @@ pub struct ScreenActions {
     pub keys: keyboard::Played,
     /// REWIND was clicked.
     pub rewind: bool,
+    /// The rail's Catch was tapped: the latest phrase played on the current track becomes a clip.
+    pub catch: bool,
     /// A transport button, the logo corner, the rack tab, a track header (its rack) or a clip's `Edit` (its
     /// editor).
     pub nav: Option<Nav>,

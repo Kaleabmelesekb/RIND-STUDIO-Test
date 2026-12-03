@@ -41,6 +41,7 @@ mod audio_edit;
 pub(crate) mod auto_record;
 pub(crate) mod automation;
 mod bounce;
+mod catch;
 #[cfg(all(not(target_arch = "wasm32"), not(mobile)))]
 mod control;
 mod demo_restore;
@@ -236,6 +237,8 @@ pub struct HoneydewApp {
     auto_record: auto_record::AutoRecord,
     /// REC's live notes and drum hits ([`note_record`]).
     note_record: note_record::NoteRecord,
+    /// The keys played lately, for the rail's Catch ([`catch`]).
+    catcher: catch::Catch,
     /// The audio input: one device, open while something needs it ([`Self::open_input`]).
     input: InputLink,
     /// The input failed to open since what needs it last changed ([`Self::input_need`]) or an `Audio Record` channel
@@ -350,6 +353,7 @@ impl Default for HoneydewApp {
             automated: Vec::new(),
             auto_record: Default::default(),
             note_record: Default::default(),
+            catcher: Default::default(),
             // Tests never open a device: a rig that records hands in a fake opener.
             #[cfg(not(test))]
             input: InputLink::default(),
@@ -2690,9 +2694,11 @@ impl HoneydewApp {
                             .any(|o| matches!(o, Overlay::Rack(_))),
                         can_undo,
                         can_redo,
+                        catch: self.catcher.waiting(*app.selected),
                     },
                     &cx,
                 );
+                actions.catch |= side.catch;
                 self.main_screen.panel_hidden ^= side.keys;
                 if side.add {
                     self.main_screen.open_add_channel();
@@ -3030,6 +3036,9 @@ impl HoneydewApp {
         // The current track's current clip, whatever the view shows, after this frame's edits, undo and track change.
         let show = self.settings.show_hidden_tracks;
         let current = (self.main_screen.clips).clip_for(&self.song, self.selected_channel, show);
+        if actions.catch {
+            self.catch_phrase(tick);
+        }
         self.preview(ctx, actions.preview, current.map(ClipKey::from), tick);
         self.live_lane();
         // Channel params moved go into the undo history once no pointer is down and a burst of linked MIDI CC moves has
