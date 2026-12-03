@@ -20,10 +20,13 @@ pub enum NoteOp {
     Legato,
     /// Move every start to the nearest sixteenth.
     Quantize,
+    /// Loosen the playing: each start moves up to a 128th either way and each velocity up to 16 steps, by a fixed
+    /// pseudo-random amount per note (the same notes give the same result), never before the clip's start.
+    Humanize,
 }
 
 /// The menu's items, in order.
-pub const NOTE_OPS: [(NoteOp, &str); 7] = [
+pub const NOTE_OPS: [(NoteOp, &str); 8] = [
     (NoteOp::Transpose(1), "Semitone up"),
     (NoteOp::Transpose(-1), "Semitone down"),
     (NoteOp::Transpose(12), "Octave up"),
@@ -31,7 +34,33 @@ pub const NOTE_OPS: [(NoteOp, &str); 7] = [
     (NoteOp::Reverse, "Reverse notes"),
     (NoteOp::Legato, "Legato"),
     (NoteOp::Quantize, "Quantize 1/16"),
+    (NoteOp::Humanize, "Humanize"),
 ];
+
+/// A repeatable pseudo-random number in `0..n` for a note: SplitMix64 over its position, key and index.
+fn jitter(pos: u32, key: u8, index: usize, n: u32) -> u32 {
+    let mut z = (u64::from(pos) << 24) ^ (u64::from(key) << 16) ^ index as u64;
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) % u64::from(n.max(1))) as u32
+}
+
+/// `humanize`: every note's start and velocity moved by [`jitter`].
+fn humanize(events: &mut [Event]) {
+    let reach = PPQ / 128 + 1;
+    for (i, e) in events.iter_mut().enumerate() {
+        if let Event::Note {
+            pos, key, velocity, ..
+        } = e
+        {
+            let dt = i64::from(jitter(*pos, *key, i, 2 * reach + 1)) - i64::from(reach);
+            let dv = i32::try_from(jitter(*pos, *key, i + 7919, 33)).unwrap_or(16) - 16;
+            *pos = u32::try_from((i64::from(*pos) + dt).max(0)).unwrap_or(0);
+            *velocity = (i32::from(*velocity) + dv).clamp(1, 255) as u8;
+        }
+    }
+}
 
 /// The clip holds a note an edit can act on.
 pub fn has_notes(clip: &Clip) -> bool {
@@ -52,6 +81,7 @@ pub fn apply(clip: &mut Clip, op: NoteOp) -> bool {
         NoteOp::Quantize => {
             quantize_selected(&mut clip.events, &mut sel, f64::from(PPQ) / 4.0);
         }
+        NoteOp::Humanize => humanize(&mut clip.events),
     }
     sort(&mut clip.events, &mut sel);
     let past = clip.loop_ticks().is_some_and(|lp| {
@@ -155,6 +185,38 @@ mod tests {
         let mut edge = clip_with(&[note_at(end - 4, 0.25, 60)]);
         assert!(!apply(&mut edge, NoteOp::Quantize));
         assert_eq!(starts(&edge), [end - 4]);
+    }
+
+    #[test]
+    fn humanize_loosens_starts_and_velocities_a_little_and_the_same_way_each_time() {
+        let notes: Vec<Event> = (0..8)
+            .map(|i| note_at(i * 128 + 64, 0.25, 60 + i as u8))
+            .collect();
+        let mut a = clip_with(&notes);
+        let mut b = clip_with(&notes);
+        assert!(apply(&mut a, NoteOp::Humanize));
+        assert!(apply(&mut b, NoteOp::Humanize));
+        assert_eq!(a.events, b.events, "repeatable");
+        for (new, old) in a.events.iter().zip(&notes) {
+            let (
+                Event::Note { pos, velocity, .. },
+                Event::Note {
+                    pos: p0,
+                    velocity: v0,
+                    ..
+                },
+            ) = (new, old)
+            else {
+                panic!()
+            };
+            assert!(pos.abs_diff(*p0) <= PPQ / 128 + 1, "{pos} vs {p0}");
+            assert!(velocity.abs_diff(*v0) <= 16, "{velocity} vs {v0}");
+        }
+        assert_ne!(a.events, notes, "something moved");
+        // Never before the start of the clip.
+        let mut early = clip_with(&[note_at(0, 0.25, 60), note_at(1, 0.25, 62)]);
+        apply(&mut early, NoteOp::Humanize);
+        assert!(early.events.iter().all(|e| e.pos() < PPQ));
     }
 
     #[test]

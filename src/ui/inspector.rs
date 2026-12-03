@@ -298,16 +298,36 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64
                         ),
                     ],
                 );
-                // The roll's own tool panel has the rest of the note edits (Reverse, Legato, ...).
                 chips(
                     ui,
                     "n1",
-                    &[(
-                        "Quantize 1/16".to_owned(),
-                        Op::Note(NoteOp::Quantize),
-                        false,
-                        notes,
-                    )],
+                    &[
+                        (
+                            "Quantize 1/16".to_owned(),
+                            Op::Note(NoteOp::Quantize),
+                            false,
+                            notes,
+                        ),
+                        (
+                            "Humanize".to_owned(),
+                            Op::Note(NoteOp::Humanize),
+                            false,
+                            notes,
+                        ),
+                    ],
+                );
+                chips(
+                    ui,
+                    "n2",
+                    &[
+                        (
+                            "Reverse".to_owned(),
+                            Op::Note(NoteOp::Reverse),
+                            false,
+                            notes,
+                        ),
+                        ("Legato".to_owned(), Op::Note(NoteOp::Legato), false, notes),
+                    ],
                 );
             }
             if kind == Some(LaneKind::Audio) {
