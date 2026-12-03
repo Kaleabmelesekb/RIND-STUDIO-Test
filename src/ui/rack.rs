@@ -1934,9 +1934,14 @@ impl RackPanel {
         let (heights, tallest) = loop {
             // The cards' width is the side rack's column.
             self.column = (strip_card_width(u), u);
-            let heights: Vec<f32> = (shown.iter())
+            let mut heights: Vec<f32> = (shown.iter())
                 .map(|&i| self.card_height(&channel.rack.modules[i]))
                 .collect();
+            if bar_px > 0.0 {
+                // Rind's look: the devices stand side by side as one row, every card as tall as the tallest.
+                let tall = heights.iter().copied().fold(0.0, f32::max);
+                heights.iter_mut().for_each(|h| *h = tall);
+            }
             let tallest = heights.iter().copied().fold(ROW, f32::max) * u
                 + 2.0 * (card_gap(u) / 2.0).floor().max(1.0);
             let next = (u * strip.height() / tallest).floor().min(u - 1.0);
