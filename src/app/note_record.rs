@@ -402,6 +402,7 @@ impl HoneydewApp {
 
     /// [`Self::live_key`] for a key REC alone hears (an armed channel's that does not sound): no MIDI send takes it on.
     pub(super) fn record_key(&mut self, key: Key) {
+        self.catcher.hear(self.now, key);
         let screen = &self.main_screen;
         self.note_record.start |= key.2.is_some() && screen.armed && !screen.playing;
         self.note_record.keys.push(key);
