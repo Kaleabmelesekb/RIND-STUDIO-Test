@@ -107,6 +107,8 @@ fn render_screens() {
         }));
     }
     rig.app.selected_channel = sub;
+    rig.app.main_screen.dock = DockTab::Devices;
+    rig.app.main_screen.dock_open = true;
     rig.app.main_screen.dock_full = true;
     rig.app.main_screen.panel_hidden = true;
     rig.app.main_screen.split.target = 0.0;
