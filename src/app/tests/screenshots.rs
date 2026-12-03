@@ -79,6 +79,44 @@ fn render_screens() {
     shoot(&mut rig, &dir, "8-devices-synth-full");
     rig.app.main_screen.close_dock();
 
+    // A device chain of mixed kinds: Honeydew's own effects and built-in Lemon plugins, side by side.
+    let sub = rig
+        .app
+        .song
+        .channels
+        .iter()
+        .position(|c| c.name == "Velvet Sub")
+        .expect("the demo's bass");
+    for type_id in [3, 4, 6, 12] {
+        rig.app.song.channels[sub].rack.add(type_id);
+    }
+    for plugin in crate::plugins::builtin::all()
+        .iter()
+        .filter(|b| b.desc.kind == os_host::Kind::Effect)
+        .take(3)
+    {
+        let id = rig.app.song.channels[sub]
+            .rack
+            .add(crate::song::plugin::PLUGIN_EFFECT);
+        let module = rig.app.song.channels[sub].rack.get_mut(id).unwrap();
+        module.file.plugin = Some(Box::new(crate::song::plugin::PluginRef {
+            format: "clap".into(),
+            id: plugin.desc.id.clone(),
+            name: plugin.name.into(),
+            ..Default::default()
+        }));
+    }
+    rig.app.selected_channel = sub;
+    rig.app.main_screen.dock_full = true;
+    rig.app.main_screen.panel_hidden = true;
+    rig.app.main_screen.split.target = 0.0;
+    shoot(&mut rig, &dir, "15-chain");
+    rig.app.main_screen.dock_full = false;
+    rig.app.main_screen.panel_hidden = false;
+    rig.app.main_screen.split.target = 0.5;
+    rig.app.selected_channel = synth;
+    rig.app.main_screen.close_dock();
+
     // The synth's piano roll with the clip inspector, half way up and full.
     rig.app.main_screen.dock = DockTab::Clip;
     rig.app.main_screen.dock_full = false;
