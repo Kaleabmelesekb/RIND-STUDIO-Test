@@ -1248,6 +1248,105 @@ fn strip_card_width(u: f32) -> f32 {
     (whole.right() - margin).floor() - (whole.left() + margin).floor()
 }
 
+/// The chain bar's height in U.
+const CHAIN_BAR: f32 = 1.5;
+/// A chip's least and most width in U.
+const CHIP_MIN: f32 = 2.4;
+const CHIP_MAX: f32 = 7.5;
+
+/// What the chain bar did this pass: the chip tapped (its slot in the strip), and a device dragged past its neighbour,
+/// as the card menu's `Move up` or `Move down` (one step a pass).
+#[derive(Default)]
+struct ChainBar {
+    tapped: Option<usize>,
+    moved: Option<(i32, CardAction)>,
+}
+
+/// The chain bar: one chip per device, named, side by side across `bar` (each shrinking to fit; the one of the card in
+/// view lit). A tap on a chip brings its card into view; a drag along the bar moves the device (left is up the chain).
+fn chain_bar(
+    ui: &mut Ui,
+    cx: &UiCtx,
+    bar: Rect,
+    names: &[(i32, String)],
+    active: usize,
+    ink: Color32,
+) -> ChainBar {
+    let (m, colors) = (cx.m, &cx.theme.colors);
+    let mut out = ChainBar::default();
+    if names.is_empty() {
+        return out;
+    }
+    let gap = m.u(0.25);
+    let n = names.len() as f32;
+    let inner = bar.shrink2(vec2(gap, m.u(0.2)));
+    let w = ((inner.width() - gap * (n - 1.0)) / n).clamp(m.u(CHIP_MIN), m.u(CHIP_MAX));
+    let radius = crate::ui::tokens::radius(m, crate::ui::tokens::RADIUS_S);
+    let font = m.font_id(FontSize::Pt8);
+    for (slot, (id, name)) in names.iter().enumerate() {
+        let at = pos2(inner.left() + slot as f32 * (w + gap), inner.top());
+        let chip = Rect::from_min_size(at, vec2(w, inner.height()));
+        if chip.left() >= bar.right() {
+            break;
+        }
+        let r = ui.interact(
+            chip,
+            ui.id().with(("chain chip", *id)),
+            Sense::click_and_drag(),
+        );
+        let lit = slot == active;
+        let fill = if lit {
+            colors.module_fill.to_color32()
+        } else {
+            colors.control_fill.to_color32()
+        };
+        let fill = if widgets::hovered(ui, &r) {
+            widgets::brighter(fill, 1.2)
+        } else {
+            fill
+        };
+        crate::ui::tokens::face(ui.painter(), chip, radius, fill);
+        if lit {
+            let line = Rect::from_min_max(
+                pos2(chip.left() + radius, chip.bottom() - m.t().max(1.0)),
+                pos2(chip.right() - radius, chip.bottom()),
+            );
+            ui.painter().rect_filled(line, 0.0, ink);
+        }
+        let label = chip.shrink2(vec2(m.u(0.3), 0.0));
+        let color = if lit {
+            colors.text.to_color32()
+        } else {
+            colors.text.to_color32().gamma_multiply(0.7)
+        };
+        widgets::truncated(
+            ui.painter(),
+            label,
+            Align2::CENTER_CENTER,
+            name,
+            font.clone(),
+            color,
+            0,
+        );
+        if r.clicked() {
+            out.tapped = Some(slot);
+        }
+        if r.dragged()
+            && let Some(p) = r.interact_pointer_pos()
+        {
+            let target = ((p.x - inner.left()) / (w + gap))
+                .floor()
+                .clamp(0.0, n - 1.0) as usize;
+            out.moved = match target.cmp(&slot) {
+                std::cmp::Ordering::Less => Some((*id, CardAction::MoveUp)),
+                std::cmp::Ordering::Greater => Some((*id, CardAction::MoveDown)),
+                std::cmp::Ordering::Equal => None,
+            };
+        }
+    }
+    out
+}
+
 /// A card's panel state, and its module's `CSTM` blob as the state last matched it: a card is seeded from the blob
 /// when it is made and whenever the blob changed under it (an undo or redo
 /// that brings its channel back, a pick, a song opened), and its settings edits are stored into it.
@@ -1815,6 +1914,16 @@ impl RackPanel {
         let input = channel.kind == ChannelKind::AudioRecord;
         // The cards drawn: every module's, or the one the window shows.
         let only = self.only;
+        // Rind's look: the chain bar across the top of the strip, one chip per device ([`Self::chain_bar`]).
+        let bar_px =
+            match crate::ui::tokens::styled() && only.is_none() && !channel.rack.modules.is_empty()
+            {
+                true => (CHAIN_BAR * full_u).round(),
+                false => 0.0,
+            };
+        let bar = Rect::from_min_max(strip.min, pos2(strip.max.x, strip.min.y + bar_px)) / ppp;
+        let strip = Rect::from_min_max(pos2(strip.min.x, strip.min.y + bar_px), strip.max);
+        let rect = strip / ppp;
         let shown: Vec<usize> = (0..channel.rack.modules.len())
             .filter(|&i| only.is_none_or(|id| channel.rack.modules[i].instance_id == id))
             .collect();
@@ -1854,6 +1963,26 @@ impl RackPanel {
         };
         let content_w = left_of(n) + add_w + if only.is_some() { 0.0 } else { gap };
 
+        let mut bar_move = None;
+        let mut reveal = reveal;
+        if bar_px > 0.0 {
+            let active = (self.scroll_x * ppp / (width + gap)).round().max(0.0) as usize;
+            let names: Vec<(i32, String)> = (shown.iter())
+                .map(|&i| {
+                    let module = &channel.rack.modules[i];
+                    let name = match &module.file.plugin {
+                        Some(plugin) if !plugin.name.is_empty() => plugin.name.clone(),
+                        _ => module_name(module.type_id).to_owned(),
+                    };
+                    (module.instance_id, name)
+                })
+                .collect();
+            let out = chain_bar(ui, cx, bar, &names, active.min(n.saturating_sub(1)), ink);
+            if let Some(slot) = out.tapped {
+                reveal = shown.get(slot).copied();
+            }
+            bar_move = out.moved;
+        }
         if let Some(slot) = reveal.and_then(|i| shown.iter().position(|&s| s == i)) {
             self.scroll_x = (left_of(slot) - gap) / ppp;
         }
@@ -1952,6 +2081,11 @@ impl RackPanel {
         }
         ui.set_clip_rect(outer);
 
+        if let Some((id, action)) = bar_move
+            && self.act(&mut channel.rack, id, action) == Outcome::ChainChanged
+        {
+            actions.replace_song = true;
+        }
         self.popups(ui, cx, index, channel, &mut actions);
         // A control that took the drag, or a popup open over the strip, has the touch: no scroll comes of it.
         let taken = ui.ctx().dragged_id().is_some_and(|id| id != scroll_id);
