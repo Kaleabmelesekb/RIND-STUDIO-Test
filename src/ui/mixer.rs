@@ -21,7 +21,7 @@
 //! falling at the meters' release ([`Peak`]). The slot turns the record red once the peak goes over 0 dBFS, until a
 //! tap on the master strip off its controls.
 
-use eframe::egui::{Align2, Color32, Id, Pos2, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
+use eframe::egui::{Align2, Color32, Id, Painter, Pos2, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
 use honeydew_audio::device::{ModuleMeter, RELEASE_DB_PER_S};
 
 use crate::icons::draw_icon;
@@ -151,6 +151,28 @@ fn strip_meters(fader: Rect, peaks: [f32; 2], m: &Metrics) -> Vec<Rect> {
             Rect::from_x_y_ranges(x..=x + 3.0 * t, top..=track.bottom())
         })
         .collect()
+}
+
+/// How a Classic meter's lamps read from the bottom of `track` (0) to its top (1): green to 0.7, amber to 0.9, red above.
+fn led_color(f: f32) -> Color32 {
+    match f {
+        f if f < 0.7 => Color32::from_rgb(0x3F, 0xC9, 0x6A),
+        f if f < 0.9 => Color32::from_rgb(0xF5, 0xC2, 0x3A),
+        _ => Color32::from_rgb(0xE5, 0x3B, 0x2F),
+    }
+}
+
+/// A Classic strip's meter `bar` as a column of lamps, each `t` tall with a `t / 2` gap, lit from the bottom of
+/// `track` up to the bar's top; the lamp colours run along the whole track, not the bar.
+fn led_meter(painter: &Painter, bar: Rect, track: Rect, m: &Metrics) {
+    let (lamp, gap) = (m.t().max(1.0), (m.t() / 2.0).max(1.0));
+    let mut bottom = track.bottom();
+    while bottom - lamp >= bar.top() - lamp / 2.0 && bottom - lamp >= track.top() {
+        let rect = Rect::from_x_y_ranges(bar.x_range(), (bottom - lamp)..=bottom);
+        let f = ((track.bottom() - rect.center().y) / track.height()).clamp(0.0, 1.0);
+        painter.rect_filled(rect, 0.0, led_color(f));
+        bottom -= lamp + gap;
+    }
 }
 
 /// The two hold marks over a strip's meters: a line `t / 2` tall (at least one pixel) across each bar at its held peak.
@@ -345,8 +367,15 @@ pub fn show(
                     let level = |v| CHANNEL_PARAMS[0].display_text(v);
                     let changed = widgets::fader(&mut ui, cx, &c, &mut params[0], level).changed();
                     let peaks = mini_mixer::meter_peaks(meters, i);
-                    for bar in strip_meters(r, peaks, m) {
-                        ui.painter().rect_filled(bar, 0.0, color);
+                    if crate::ui::tokens::classic() {
+                        let track = widgets::fader_track(r, m);
+                        for bar in strip_meters(r, peaks, m) {
+                            led_meter(ui.painter(), bar, track, m);
+                        }
+                    } else {
+                        for bar in strip_meters(r, peaks, m) {
+                            ui.painter().rect_filled(bar, 0.0, color);
+                        }
                     }
                     let hold = state.holds.entry(id_of_channel).or_default();
                     hold.feed(peaks, dt);
@@ -1738,6 +1767,16 @@ mod tests {
         assert_eq!(hold_marks(fader, [0.0, 0.5], &m).len(), 1);
         let lamp = clip_lamp(fader, &m);
         assert!(lamp.bottom() <= track.top() && lamp.height() > 0.0 && lamp.width() > 0.0);
+    }
+
+    #[test]
+    fn a_classic_meters_lamps_run_green_amber_red_up_the_track() {
+        assert_eq!(led_color(0.0), Color32::from_rgb(0x3F, 0xC9, 0x6A));
+        assert_eq!(led_color(0.69), Color32::from_rgb(0x3F, 0xC9, 0x6A));
+        assert_eq!(led_color(0.7), Color32::from_rgb(0xF5, 0xC2, 0x3A));
+        assert_eq!(led_color(0.89), Color32::from_rgb(0xF5, 0xC2, 0x3A));
+        assert_eq!(led_color(0.9), Color32::from_rgb(0xE5, 0x3B, 0x2F));
+        assert_eq!(led_color(1.0), Color32::from_rgb(0xE5, 0x3B, 0x2F));
     }
 
     #[test]
