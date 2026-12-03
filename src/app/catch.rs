@@ -196,7 +196,7 @@ impl HoneydewApp {
         lane_ref.add_clip(start, beats).events = events;
         self.catcher.clear(channel);
         self.song_edited(SongEdit::Final, tick);
-        self.files.flash(&format!(
+        self.files.flash(format!(
             "Caught {count} {}",
             if count == 1 { "note" } else { "notes" }
         ));
