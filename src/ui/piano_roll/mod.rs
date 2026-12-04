@@ -134,7 +134,6 @@
 
 mod compose;
 mod generate;
-mod harmony;
 mod humanize;
 pub(crate) mod notes;
 mod panel;
@@ -193,8 +192,6 @@ const NAME_INSET: [f32; 2] = [0.25, 0.15];
 const NAME_PAD: [f32; 2] = [0.2, 0.05];
 const NAME_W: f32 = 8.0;
 const NAME_ALPHA: f32 = 0.6;
-/// How far under the channel's name the chord label sits, in U.
-const CHORD_DROP: f32 = 1.0;
 
 // Colour treatments of theme roles.
 /// Ghost notes: their channel colour at this alpha (0.35 read too bold, #94).
@@ -614,37 +611,6 @@ impl PianoRoll {
         (self.beat_u, self.row_u, self.scroll) = (beat_u, row_u, Some(scroll));
     }
 
-    /// The keys the harmony readout names: the selected notes' when two or more are selected, else those sounding at the
-    /// playhead (`playhead`, a song tick).
-    fn harmony_keys(&self, song: &Song, playhead: u64) -> Vec<u8> {
-        let Some(clip) = self.clip(song) else {
-            return Vec::new();
-        };
-        let key_of = |e: &Event| match e {
-            Event::Note { key, .. } => Some(*key),
-            _ => None,
-        };
-        let picked: Vec<u8> = (clip.events.iter().zip(&self.selected))
-            .filter(|(_, selected)| **selected)
-            .filter_map(|(e, _)| key_of(e))
-            .collect();
-        if picked.len() >= 2 {
-            return picked;
-        }
-        let Some(at) = region::playhead_tick(Some(clip), playhead) else {
-            return Vec::new();
-        };
-        (clip.events.iter())
-            .filter(|e| match e {
-                Event::Note { pos, len_beats, .. } => {
-                    f64::from(*pos) <= at && at < f64::from(*pos) + len_beats * BEAT
-                }
-                _ => false,
-            })
-            .filter_map(key_of)
-            .collect()
-    }
-
     fn clip<'a>(&self, song: &'a Song) -> Option<&'a Clip> {
         let lane = song
             .channels
@@ -901,9 +867,6 @@ impl PianoRoll {
         }
         if let Some(ch) = song.channels.get(self.channel) {
             paint_name(&grid_painter, grid, &ch.name, color.to_color32(), cx);
-            if let Some(text) = harmony::name(&self.harmony_keys(song, opts.playhead)) {
-                paint_chord(&grid_painter, grid, &text, cx);
-            }
         }
         paint_keys(
             &ui.painter_at(keys),
@@ -3209,24 +3172,6 @@ fn paint_name(painter: &egui::Painter, grid: Rect, name: &str, ink: Color32, cx:
     let text = painter.layout_no_wrap(text, font, ink);
     let pad = vec2(m.u(NAME_PAD[0]), m.u(NAME_PAD[1]));
     let at = grid.min + vec2(m.u(NAME_INSET[0]), m.u(NAME_INSET[1]));
-    let plate = Rect::from_min_size(
-        pos2(m.round_px(at.x), m.round_px(at.y)),
-        text.size() + 2.0 * pad,
-    );
-    let bg = cx.theme.colors.background.to_color32();
-    painter.rect_filled(plate, 0.0, bg.gamma_multiply(NAME_ALPHA));
-    painter.galley(plate.min + pad, text, ink);
-}
-
-/// The chord or interval `text` under the channel's name ([`paint_name`]), in the theme's text colour on the same plate: a
-/// label only.
-fn paint_chord(painter: &egui::Painter, grid: Rect, text: &str, cx: &UiCtx) {
-    let m = cx.m;
-    let font = m.font_id(crate::metrics::FontSize::Pt10);
-    let ink = cx.theme.colors.text.to_color32();
-    let text = painter.layout_no_wrap(text.to_owned(), font, ink);
-    let pad = vec2(m.u(NAME_PAD[0]), m.u(NAME_PAD[1]));
-    let at = grid.min + vec2(m.u(NAME_INSET[0]), m.u(NAME_INSET[1]) + m.u(CHORD_DROP));
     let plate = Rect::from_min_size(
         pos2(m.round_px(at.x), m.round_px(at.y)),
         text.size() + 2.0 * pad,
