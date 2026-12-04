@@ -23,6 +23,11 @@ pub enum NoteOp {
     /// Loosen the playing: each start moves up to a 128th either way and each velocity up to 16 steps, by a fixed
     /// pseudo-random amount per note (the same notes give the same result), never before the clip's start.
     Humanize,
+    /// Every note this many ticks later (negative: earlier), the group stopped at the clip's start together.
+    Nudge(i32),
+    /// A copy of every note this many semitones away (negative: below) added to the clip, played by hand-picked
+    /// intervals; nothing when the copies would land where the notes are.
+    Layer(i32),
 }
 
 /// The menu's items, in order.
@@ -82,6 +87,15 @@ pub fn apply(clip: &mut Clip, op: NoteOp) -> bool {
             quantize_selected(&mut clip.events, &mut sel, f64::from(PPQ) / 4.0);
         }
         NoteOp::Humanize => humanize(&mut clip.events),
+        NoteOp::Nudge(dt) => clip.events = shift_notes(&before, &sel, f64::from(dt), 0),
+        NoteOp::Layer(dk) => {
+            let moved = shift_notes(&before, &sel, 0.0, dk);
+            if moved != before {
+                clip.events
+                    .extend(moved.into_iter().filter(|e| note(e).is_some()));
+                sel = clip.events.iter().map(|e| note(e).is_some()).collect();
+            }
+        }
     }
     sort(&mut clip.events, &mut sel);
     let past = clip.loop_ticks().is_some_and(|lp| {
@@ -154,6 +168,26 @@ mod tests {
         assert_eq!(keys(&c), [64, 62, 60]);
         let s = starts(&c);
         assert!(s.windows(2).all(|w| w[0] <= w[1]), "{s:?}");
+    }
+
+    #[test]
+    fn nudge_moves_every_start_and_stops_at_the_clips_start() {
+        let mut c = clip_with(&[note_at(0, 0.25, 60), note_at(128, 0.25, 62)]);
+        assert!(apply(&mut c, NoteOp::Nudge(32)));
+        assert_eq!(starts(&c), [32, 160]);
+        assert!(apply(&mut c, NoteOp::Nudge(-100)));
+        assert_eq!(starts(&c), [0, 128], "the group stops together at 0");
+        assert!(!apply(&mut c, NoteOp::Nudge(-32)), "already at the start");
+    }
+
+    #[test]
+    fn layer_adds_a_copy_of_every_note_an_interval_away() {
+        let mut c = clip_with(&[note_at(0, 0.25, 60), note_at(128, 0.25, 62)]);
+        assert!(apply(&mut c, NoteOp::Layer(12)));
+        assert_eq!(keys(&c).len(), 4);
+        let mut k = keys(&c);
+        k.sort_unstable();
+        assert_eq!(k, [60, 62, 72, 74]);
     }
 
     #[test]

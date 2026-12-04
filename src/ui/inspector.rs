@@ -2,6 +2,8 @@
 //! show: the clip's size, a transpose row, the note edits, the audio fades, mute and duplicate. Every control is a
 //! touch-sized chip; the panel scrolls when the dock is short.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use eframe::egui::{
     Align2, Color32, Id, Painter, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2,
     vec2,
@@ -25,13 +27,24 @@ const PAD_U: f32 = 0.5;
 /// What a fade chip moves a fade by, in beats.
 const FADE_STEP: f64 = 0.25;
 
+/// The panel's width shut, a rail the editor's own width barely notices, in U.
+const RAIL_U: f32 = 1.25;
+
+/// Whether the panel is open. Shut at first: the editor keeps the room, and the rail opens it with a tap.
+static OPEN: AtomicBool = AtomicBool::new(false);
+
+/// Whether the panel is open.
+pub fn is_open() -> bool {
+    OPEN.load(Ordering::Relaxed)
+}
+
 /// The panel's rect in the Clip tab's `editor` area, and the area left for the editor: `None` while the area is too
-/// narrow for both, or outside Rind's look.
+/// narrow for both, or outside Rind's look. Shut, the panel is a rail.
 pub fn split(editor: Rect, m: &Metrics) -> Option<(Rect, Rect)> {
     if !tokens::styled() || editor.width() < m.u(MIN_EDITOR_U) {
         return None;
     }
-    let w = m.u(WIDTH_U);
+    let w = m.u(if is_open() { WIDTH_U } else { RAIL_U });
     Some((
         editor.with_min_x(editor.right() - w),
         editor.with_max_x(editor.right() - w),
@@ -58,6 +71,51 @@ pub struct Out {
     pub edited: bool,
     /// The clip is to be deleted (the playlist's own delete, which notes what that left empty).
     pub delete: bool,
+}
+
+/// A chevron button in `at`: pointing right (shut it) or left (open it); true on a tap.
+fn chevron(ui: &Ui, at: Rect, id: Id, right: bool, look: &Look, m: &Metrics) -> bool {
+    let hit = ui.interact(at, id, Sense::click());
+    let ink = if hit.hovered() { look.text } else { look.dim };
+    let (c, arm) = (at.center(), m.u(0.25));
+    let dir = if right { -1.0 } else { 1.0 };
+    let tip = pos2(c.x - dir * arm * 0.6, c.y);
+    let stroke = Stroke::new(1.5 / m.ppp(), ink);
+    ui.painter()
+        .line_segment([tip + vec2(dir * arm, -arm), tip], stroke);
+    ui.painter()
+        .line_segment([tip + vec2(dir * arm, arm), tip], stroke);
+    hit.clicked()
+}
+
+/// The shut panel: a rail down the editor's right with a chevron and `INFO` standing on it; a tap opens the panel.
+fn rail(ui: &Ui, rect: Rect, look: &Look, m: &Metrics) {
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, look.panel);
+    painter.line_segment(
+        [rect.left_top(), rect.left_bottom()],
+        Stroke::new(1.0 / m.ppp(), Color32::from_white_alpha(14)),
+    );
+    let at = Rect::from_min_size(
+        rect.left_top() + vec2(0.0, m.u(0.2)),
+        vec2(rect.width(), m.u(1.1)),
+    );
+    if chevron(ui, at, Id::new("inspector open"), false, look, m) {
+        OPEN.store(true, Ordering::Relaxed);
+    }
+    for (i, c) in "INFO".chars().enumerate() {
+        ui.painter().text(
+            pos2(rect.center().x, rect.top() + m.u(2.0 + 0.7 * i as f32)),
+            Align2::CENTER_CENTER,
+            c,
+            m.font_id(FontSize::Pt8),
+            look.dim,
+        );
+    }
+    let whole = ui.interact(rect, Id::new("inspector rail"), Sense::click());
+    if whole.clicked() {
+        OPEN.store(true, Ordering::Relaxed);
+    }
 }
 
 /// A beat count as text: whole numbers plain, else two decimals.
@@ -180,6 +238,10 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64
         dim: colors.text.to_color32().gamma_multiply(0.6),
         bg: colors.background.to_color32(),
     };
+    if !is_open() {
+        rail(ui, rect, &look, m);
+        return Out::default();
+    }
     let per_bar = app.song.time_sig.bar_beats();
     let Some(channel) = app.song.channels.get(r.channel) else {
         return Out::default();
@@ -217,6 +279,14 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64
         Stroke::new(1.0 / m.ppp(), Color32::from_white_alpha(14)),
         StrokeKind::Inside,
     );
+    // The close chevron, at the sheet's top right.
+    let shut = Rect::from_min_size(
+        pos2(sheet.right() - pad - m.u(1.1), sheet.top() + pad),
+        vec2(m.u(1.1), m.u(1.1)),
+    );
+    if chevron(ui, shut, Id::new("inspector shut"), true, &look, m) {
+        OPEN.store(false, Ordering::Relaxed);
+    }
     let inner = sheet.shrink2(vec2(pad, pad));
     let mut op: Option<Op> = None;
     let mut clip_ui = ui.new_child(UiBuilder::new().max_rect(inner));
@@ -327,6 +397,52 @@ pub fn show(ui: &mut Ui, rect: Rect, app: &mut AppCtx, r: ClipRef, playhead: u64
                             notes,
                         ),
                         ("Legato".to_owned(), Op::Note(NoteOp::Legato), false, notes),
+                    ],
+                );
+                let line = row(ui, m.u(0.8));
+                heading(ui.painter(), line, "NUDGE · LAYER", &look, m);
+                chips(
+                    ui,
+                    "n3",
+                    &[
+                        (
+                            "◀ 1/16".to_owned(),
+                            Op::Note(NoteOp::Nudge(-(PPQ as i32) / 4)),
+                            false,
+                            notes,
+                        ),
+                        (
+                            "1/16 ▶".to_owned(),
+                            Op::Note(NoteOp::Nudge(PPQ as i32 / 4)),
+                            false,
+                            notes,
+                        ),
+                    ],
+                );
+                chips(
+                    ui,
+                    "n4",
+                    &[
+                        (
+                            "+ Oct up".to_owned(),
+                            Op::Note(NoteOp::Layer(12)),
+                            false,
+                            notes,
+                        ),
+                        (
+                            "+ Oct down".to_owned(),
+                            Op::Note(NoteOp::Layer(-12)),
+                            false,
+                            notes,
+                        ),
+                    ],
+                );
+                chips(
+                    ui,
+                    "n5",
+                    &[
+                        ("+ 5th".to_owned(), Op::Note(NoteOp::Layer(7)), false, notes),
+                        ("+ 3rd".to_owned(), Op::Note(NoteOp::Layer(4)), false, notes),
                     ],
                 );
             }
