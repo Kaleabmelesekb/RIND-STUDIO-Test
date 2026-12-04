@@ -350,39 +350,40 @@ pub fn track_header(c: &mut Canvas, t: &Palette, r: Rect, col: Option<Color>, ho
 // ---------------------------------------------------------------- plugin editors
 
 /// Colours of Lemon Studio's own plugin editors in the Lemon design ("Pith": outlined grey panels, dark wells, lemon
-/// for what is on). The Lemon palette is fixed, so these are plain colours.
+/// for what is on). The Lemon palette is fixed, so these are plain colours. Honeydew (vendored change): the greys lean
+/// blue, as Rind's own cards do, so a plugin's editor sits in a device card without a seam.
 pub mod plug {
     use os_theme::Color;
 
     /// Editor background.
-    pub const BG: Color = Color::rgb(0x2b2b2b);
+    pub const BG: Color = Color::rgb(0x262b35);
     /// Panels and cards: outline and fill.
-    pub const PANEL_LINE: Color = Color::rgb(0x232323);
-    pub const PANEL: Color = Color::rgb(0x333333);
+    pub const PANEL_LINE: Color = Color::rgb(0x1a1d24);
+    pub const PANEL: Color = Color::rgb(0x2e3440);
     /// Display wells (graphs, the waveform, fader slots): outline and fill.
-    pub const WELL_LINE: Color = Color::rgb(0x181818);
-    pub const WELL: Color = Color::rgb(0x1f1f1f);
+    pub const WELL_LINE: Color = Color::rgb(0x0f1115);
+    pub const WELL: Color = Color::rgb(0x14161b);
     /// Fields (lists, button groups): outline and fill.
-    pub const FIELD_LINE: Color = Color::rgb(0x1c1c1c);
-    pub const FIELD: Color = Color::rgb(0x262626);
+    pub const FIELD_LINE: Color = Color::rgb(0x0f1115);
+    pub const FIELD: Color = Color::rgb(0x1b1e25);
     /// Raised button face and its outline.
-    pub const FACE: Color = Color::rgb(0x464646);
-    pub const FACE_LINE: Color = Color::rgb(0x232323);
+    pub const FACE: Color = Color::rgb(0x3a4152);
+    pub const FACE_LINE: Color = Color::rgb(0x1a1d24);
     /// Knob track ring.
-    pub const TRACK: Color = Color::rgb(0x1d1d1d);
+    pub const TRACK: Color = Color::rgb(0x14161b);
     /// Grid lines in wells, marks and ticks.
-    pub const GRID: Color = Color::rgb(0x262626);
-    pub const TICK: Color = Color::rgb(0x4a4a4a);
+    pub const GRID: Color = Color::rgb(0x1f232b);
+    pub const TICK: Color = Color::rgb(0x4a5163);
     /// Secondary text (captions, glyphs) and disabled text.
-    pub const DIM: Color = Color::rgb(0xa3a3a3);
-    pub const FAINT: Color = Color::rgb(0x7f7f7f);
+    pub const DIM: Color = Color::rgb(0x9aa1b2);
+    pub const FAINT: Color = Color::rgb(0x7d8496);
     /// Captions and glyphs of controls that are greyed out (not available yet).
-    pub const OFF: Color = Color::rgb(0x5f5f5f);
+    pub const OFF: Color = Color::rgb(0x5c6274);
     /// The large plugin name in wordmarks.
-    pub const WORDMARK: Color = Color::rgb(0x6b6b6b);
+    pub const WORDMARK: Color = Color::rgb(0x5c6274);
     /// Page strip (standalone editors): background and its bottom line.
-    pub const STRIP: Color = Color::rgb(0x252525);
-    pub const STRIP_LINE: Color = Color::rgb(0x1c1c1c);
+    pub const STRIP: Color = Color::rgb(0x1b1e25);
+    pub const STRIP_LINE: Color = Color::rgb(0x0f1115);
 }
 
 /// Plugin knob: a full track ring, the value as an arc in `arc` over 270° (from the centre when `bipolar`), a dark disc
@@ -408,7 +409,7 @@ pub fn dial(c: &mut Canvas, cx: f32, cy: f32, r: f32, w: f32, value: f32, bipola
 
 /// The dark disc of a plugin knob (lighter on hover).
 pub fn dial_disc(c: &mut Canvas, cx: f32, cy: f32, disc: f32, st: State) {
-    let (top, bottom) = if (st.hover || st.pressed) && !st.disabled { (0x5c5c5c, 0x404040) } else { (0x525252, 0x383838) };
+    let (top, bottom) = if (st.hover || st.pressed) && !st.disabled { (0x566078, 0x3a4152) } else { (0x4c566c, 0x333a4a) };
     c.fill_rect_gradient(Rect::new(cx - disc, cy - disc, 2.0 * disc, 2.0 * disc), Color::rgb(top), Color::rgb(bottom), disc);
 }
 
