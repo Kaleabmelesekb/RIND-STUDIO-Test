@@ -38,8 +38,9 @@ pub(super) struct Tools {
 
 impl Default for Tools {
     fn default() -> Self {
+        // Shut: a phone's roll keeps its width, and the rail opens it with a tap.
         Self {
-            open: true,
+            open: false,
             random: 1.0,
             velocity: 0.8,
         }
