@@ -2185,6 +2185,10 @@ impl Look {
     }
 }
 
+/// The channel colour's alpha over a clip's body, and over its hairline, in Rind's look.
+const STYLED_BODY_ALPHA: f32 = 0.2;
+const STYLED_EDGE_ALPHA: f32 = 0.6;
+
 /// A clip of `lane` in its clip box `b` ([`clip_box`]) on `painter`, which is clipped to the grid
 /// (a = playlistTrackBackgroundTransparency). Every box has corners of radius 0.15 U:
 /// 1. the current clip only: its frame F ([`current_frame`]) filled with `background`, then with `text` at α a, so a
@@ -2224,9 +2228,24 @@ fn paint_clip(
     painter.rect_filled(b.expand(px), r + px, alpha(bg, FRAME_ALPHA));
     let color = channel_color(channel.hue, theme);
     let body = painter.with_clip_rect(painter.clip_rect().intersect(b));
-    body.rect_filled(b, r, alpha(color, a));
+    let styled = crate::ui::tokens::styled();
+    // Rind's look: a dark, tinted body (the channel colour at α 0.2) with a hairline in the colour, so the notes
+    // inside read in the colour and the title strip carries the name; the theme's own look keeps its α.
+    body.rect_filled(
+        b,
+        r,
+        alpha(color, if styled { a.min(STYLED_BODY_ALPHA) } else { a }),
+    );
+    if styled {
+        body.rect_stroke(
+            b,
+            r,
+            Stroke::new(px, alpha(color, STYLED_EDGE_ALPHA)),
+            egui::StrokeKind::Inside,
+        );
+    }
     let (mut content, stops) = tint(theme, color);
-    if crate::ui::tokens::styled() {
+    if styled {
         // Rind's look: a title strip in the channel colour across the clip's top, its name in the dark.
         let strip = Rect::from_x_y_ranges(
             b.x_range(),
