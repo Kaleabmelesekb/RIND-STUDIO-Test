@@ -135,10 +135,14 @@ const SPEC: &[(&str, &[&str])] = &[
             "ML Waveshaper",
             "Press",
             "Pulp Filter",
+            "Rind Auto-Pan",
             "Rind Bitcrusher",
             "Rind Exciter",
+            "Rind Lo-Fi",
+            "Rind Ring Modulator",
             "Rind Spectral Compressor",
             "Rind Tape",
+            "Rind Vowel Filter",
             "Tesla",
         ],
     ),
@@ -326,7 +330,8 @@ fn search_keeps_matching_entries_and_hides_empty_sections() {
             "FILTER",
             "Spacer",
             "LEMON STUDIO",
-            "Lemon Parametric EQ"
+            "Lemon Parametric EQ",
+            "Rind Auto-Pan"
         ],
         "the actions are entries too"
     );
@@ -1038,10 +1043,14 @@ fn top_level_lists_the_actions_then_the_instruments_then_the_effects_each_by_typ
             "ML Waveshaper",
             "Press",
             "Pulp Filter",
+            "Rind Auto-Pan",
             "Rind Bitcrusher",
             "Rind Exciter",
+            "Rind Lo-Fi",
+            "Rind Ring Modulator",
             "Rind Spectral Compressor",
             "Rind Tape",
+            "Rind Vowel Filter",
             "Tesla",
         ]
     );

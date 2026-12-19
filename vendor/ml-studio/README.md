@@ -14,7 +14,7 @@ ML Reference, ML Riser, ML Split, ML Tuner and ML Waveshaper.
 - Not brought over yet: Lemon Chop, the Plasma and Master Assistant (JUCE) plugins, ML Drums, Vocal Tune (AGPL), and the
   plugins that need C++ (NAM amp, FluidSynth, convolver).
 
-Honeydew's own additions in the same style (not from ML Studio): Rind Bitcrusher, Rind Exciter and Rind Spectral Compressor, in `ml-mix-core/src/extra.rs`.
+Honeydew's own additions in the same style (not from ML Studio): Rind Bitcrusher, Rind Exciter and Rind Spectral Compressor, in `ml-mix-core/src/extra.rs`; and Rind Ring Modulator, Rind Auto-Pan, Rind Lo-Fi and Rind Vowel Filter, written again from the algorithms of Loopcraft's effects (github.com/storytold/loopcraft, MIT OR Apache-2.0: `crates/audio/src/fx.rs`, `lofi.rs`, `vocoder.rs`), in the same file.
 
 `rind-fm` (Rind FM, also Honeydew's own) is a six-operator FM synthesizer on Dexed's engine (`rind-fm/cpp`: Dexed's msfa
 sources, GPL-3.0-or-later, from Google's Apache-2.0 music-synthesizer-for-android, plus its Mark I and OPL engines) with

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Honeydew's own additions in the ML Studio style: a bitcrusher, a harmonic exciter and a spectral compressor.
+// Honeydew's own additions in the ML Studio style: a bitcrusher, a harmonic exciter, a spectral compressor, and four modulation effects after Loopcraft's.
 use crate::*;
 use ml_small_fx::{Card, Control, Mark, Setting};
 
@@ -527,6 +527,578 @@ impl Unit for Spectral {
         Arc::new(Notes(&[
             "Compresses every frequency on its own, so loud peaks are tamed where they are.",
             "Reports 2048 samples of latency, which the host compensates.",
+        ]))
+    }
+}
+
+// ---- Loopcraft's modulation effects ----
+//
+// Ring Modulator, Auto-Pan, Lo-Fi and Vowel Filter are Loopcraft's (storytold/loopcraft, MIT OR Apache-2.0,
+// `crates/audio/src/fx.rs`, `lofi.rs` and `vocoder.rs`), written again here in the `Unit` shape. The algorithms
+// are the same; the code is not copied, and the controls are fewer (see each panel's note).
+
+pub type RingModulator = Fx<Ring>;
+pub type AutoPan = Fx<Pan>;
+pub type LoFi = Fx<Worn>;
+pub type VowelFilter = Fx<Vowel>;
+
+const fn wide(n: usize) -> (u32, u32) {
+    (16 + 124 * n as u32, 190)
+}
+fn hz100(v: i32) -> String {
+    format!("{:.2} Hz", v as f64 / 100.)
+}
+fn unit_rand(state: &mut u32) -> f32 {
+    // xorshift32: the same sequence on every run, so two renders of a song match.
+    *state ^= *state << 13;
+    *state ^= *state >> 17;
+    *state ^= *state << 5;
+    (*state as f32 / u32::MAX as f32) * 2. - 1.
+}
+fn clean(x: f32) -> f32 {
+    if x.is_finite() { x } else { 0. }
+}
+fn cycle(phase: f32) -> f32 {
+    phase - phase.floor()
+}
+
+/// A band-pass biquad at unity gain in the middle of its band (transposed direct form II).
+#[derive(Default, Clone, Copy)]
+struct Band {
+    b0: f32,
+    a1: f32,
+    a2: f32,
+    z1: f32,
+    z2: f32,
+}
+impl Band {
+    fn tune(&mut self, hz: f32, q: f32, rate: f32) {
+        let w = std::f32::consts::TAU * hz.clamp(20., rate * 0.45) / rate;
+        let alpha = w.sin() / (2. * q);
+        let a0 = 1. + alpha;
+        self.b0 = alpha / a0;
+        self.a1 = -2. * w.cos() / a0;
+        self.a2 = (1. - alpha) / a0;
+    }
+    fn step(&mut self, x: f32) -> f32 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.z2 - self.a1 * y;
+        self.z2 = -self.b0 * x - self.a2 * y;
+        if y.is_finite() { y } else { 0. }
+    }
+}
+
+// ---- Ring Modulator ----
+
+pub static RING: Spec = Spec {
+    name: "Rind Ring Modulator",
+    word: "RING MODULATOR",
+    about: "Ring modulation after Loopcraft's, in the ML Studio look.",
+    settings: &[
+        setting("freq", "Frequency", (20, 8000), 300),
+        setting("wobble", "Wobble", (0, 1000), 0),
+        setting("mix", "Mix", (0, 1000), 1000),
+        output(),
+    ],
+    studio_settings: 4,
+    version: None,
+    any_version: false,
+    fields: &[],
+    tail: &[],
+    size: (512, 190),
+    cards: &[
+        card(0, "FREQUENCY"),
+        card(1, "WOBBLE"),
+        card(2, "MIX"),
+        card(3, "OUTPUT"),
+    ],
+    controls: &[
+        knob(0, "freq", false),
+        knob(1, "wobble", false),
+        knob(2, "mix", false),
+        knob(3, "output", true),
+    ],
+    display: None,
+    mark: mark(4),
+    hint: None,
+    labels: &[],
+    text: ring_text,
+    parse: ring_parse,
+    sound: |_, _| unreachable!(),
+    rings: false,
+};
+fn ring_text(k: usize, v: i32) -> String {
+    match k {
+        0 => format!("{v} Hz"),
+        1 | 2 => percent(v),
+        3 => tenths(v),
+        _ => String::new(),
+    }
+}
+fn ring_parse(k: usize, s: &str) -> Option<i32> {
+    parse_with(&RING, &[1., 10., 10., 10.], k, s)
+}
+#[derive(Default)]
+pub struct Ring {
+    rate: f32,
+    phase: f32,
+    wobble: f32,
+}
+impl Unit for Ring {
+    const SPEC: &'static Spec = &RING;
+    const ID: &'static str = "org.honeydew.ml-ring-modulator";
+    const CLASS: [u8; 16] = *b"MLRingMod0000000";
+    fn prepare(&mut self, rate: f32, p: &FxParams) {
+        self.reset(p);
+        self.rate = rate;
+    }
+    fn reset(&mut self, _: &FxParams) {
+        let rate = self.rate;
+        *self = Self::default();
+        self.rate = rate;
+    }
+    fn audio(&mut self, l: &mut [f32], r: &mut [f32], p: &FxParams) {
+        let rate = self.rate.max(8000.);
+        let freq = p.v(0) as f32;
+        // Wobble swings the carrier up to an octave either way, four times a second.
+        let swing = p.v(1) as f32 / 1000.;
+        let mix = p.v(2) as f32 / 1000.;
+        let gain = db(p.v(3)) as f32;
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            self.wobble = cycle(self.wobble + 4. / rate);
+            let hz = (freq * 2f32.powf(swing * (self.wobble * std::f32::consts::TAU).sin())).min(rate * 0.45);
+            self.phase = cycle(self.phase + hz / rate);
+            let carrier = (self.phase * std::f32::consts::TAU).sin();
+            let (x, y) = (clean(*a), clean(*b));
+            *a = (x + (x * carrier - x) * mix) * gain;
+            *b = (y + (y * carrier - y) * mix) * gain;
+        }
+    }
+    fn panel(_: Arc<FxParams>) -> Arc<dyn Extension> {
+        Arc::new(Notes(&[
+            "Multiplies the sound by a sine at Frequency. Wobble sweeps that sine up to an octave either way.",
+        ]))
+    }
+}
+
+// ---- Auto-Pan ----
+
+pub static PAN: Spec = Spec {
+    name: "Rind Auto-Pan",
+    word: "AUTO-PAN",
+    about: "Auto-pan after Loopcraft's, in the ML Studio look.",
+    settings: &[
+        setting("rate", "Rate", (1, 2000), 100),
+        setting("depth", "Depth", (0, 1000), 700),
+        setting("shape", "Shape", (0, 2), 0),
+        setting("phase", "Offset", (0, 360), 180),
+        setting("mix", "Mix", (0, 1000), 1000),
+        output(),
+    ],
+    studio_settings: 6,
+    version: None,
+    any_version: false,
+    fields: &[],
+    tail: &[],
+    size: wide(6),
+    cards: &[
+        card(0, "RATE"),
+        card(1, "DEPTH"),
+        card(2, "SHAPE"),
+        card(3, "OFFSET"),
+        card(4, "MIX"),
+        card(5, "OUTPUT"),
+    ],
+    controls: &[
+        knob(0, "rate", false),
+        knob(1, "depth", false),
+        knob(2, "shape", false),
+        knob(3, "phase", false),
+        knob(4, "mix", false),
+        knob(5, "output", true),
+    ],
+    display: None,
+    mark: mark(6),
+    hint: None,
+    labels: &[],
+    text: pan_text,
+    parse: pan_parse,
+    sound: |_, _| unreachable!(),
+    rings: false,
+};
+fn pan_text(k: usize, v: i32) -> String {
+    match k {
+        0 => hz100(v),
+        1 | 4 => percent(v),
+        2 => ["Sine", "Triangle", "Square"][v.clamp(0, 2) as usize].to_string(),
+        3 => format!("{v}\u{b0}"),
+        5 => tenths(v),
+        _ => String::new(),
+    }
+}
+fn pan_parse(k: usize, s: &str) -> Option<i32> {
+    parse_with(&PAN, &[100., 10., 1., 1., 10., 10.], k, s)
+}
+#[derive(Default)]
+pub struct Pan {
+    rate: f32,
+    phase: f32,
+    /// The square shape's gain per side, smoothed a little so its edges do not click.
+    soft: [f32; 2],
+}
+fn pan_wave(shape: i32, phase: f32) -> f32 {
+    let t = cycle(phase);
+    match shape {
+        1 => 1. - (2. * t - 1.).abs(),
+        2 => f32::from(t < 0.5),
+        _ => 0.5 * (1. + (t * std::f32::consts::TAU).sin()),
+    }
+}
+impl Unit for Pan {
+    const SPEC: &'static Spec = &PAN;
+    const ID: &'static str = "org.honeydew.ml-auto-pan";
+    const CLASS: [u8; 16] = *b"MLAutoPan0000000";
+    fn prepare(&mut self, rate: f32, p: &FxParams) {
+        self.reset(p);
+        self.rate = rate;
+    }
+    fn reset(&mut self, _: &FxParams) {
+        let rate = self.rate;
+        *self = Self::default();
+        self.rate = rate;
+    }
+    fn audio(&mut self, l: &mut [f32], r: &mut [f32], p: &FxParams) {
+        let rate = self.rate.max(8000.);
+        let hz = p.v(0) as f32 / 100.;
+        let depth = p.v(1) as f32 / 1000.;
+        let shape = p.v(2).clamp(0, 2);
+        let offset = p.v(3) as f32 / 360.;
+        let mix = p.v(4) as f32 / 1000.;
+        let gain = db(p.v(5)) as f32;
+        let edge = 1. - (-1. / (0.003 * rate)).exp();
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            self.phase = cycle(self.phase + hz / rate);
+            let mut dip = [pan_wave(shape, self.phase), pan_wave(shape, self.phase + offset)];
+            if shape == 2 {
+                for (soft, dip) in self.soft.iter_mut().zip(dip.iter_mut()) {
+                    *soft += (*dip - *soft) * edge;
+                    *dip = *soft;
+                }
+            }
+            let (x, y) = (clean(*a), clean(*b));
+            let (wet_l, wet_r) = (x * (1. - depth * dip[0]), y * (1. - depth * dip[1]));
+            *a = (x + (wet_l - x) * mix) * gain;
+            *b = (y + (wet_r - y) * mix) * gain;
+        }
+    }
+    fn panel(_: Arc<FxParams>) -> Arc<dyn Extension> {
+        Arc::new(Notes(&[
+            "Dips each side's level with an LFO. Offset is how far the right trails the left: 180\u{b0} pans, 0\u{b0} is a tremolo.",
+        ]))
+    }
+}
+
+// ---- Lo-Fi ----
+
+pub static WORN: Spec = Spec {
+    name: "Rind Lo-Fi",
+    word: "LO-FI",
+    about: "Worn tape and record after Loopcraft's Lo-Fi, in the ML Studio look.",
+    settings: &[
+        setting("wear", "Wow & Flutter", (0, 1000), 300),
+        setting("drive", "Saturation", (0, 1000), 300),
+        setting("band", "Bandwidth", (1000, 20000), 8000),
+        setting("noise", "Hiss & Crackle", (0, 1000), 150),
+        setting("mix", "Mix", (0, 1000), 1000),
+        output(),
+    ],
+    studio_settings: 6,
+    version: None,
+    any_version: false,
+    fields: &[],
+    tail: &[],
+    size: wide(6),
+    cards: &[
+        card(0, "WOW & FLUTTER"),
+        card(1, "SATURATION"),
+        card(2, "BANDWIDTH"),
+        card(3, "HISS & CRACKLE"),
+        card(4, "MIX"),
+        card(5, "OUTPUT"),
+    ],
+    controls: &[
+        knob(0, "wear", false),
+        knob(1, "drive", false),
+        knob(2, "band", false),
+        knob(3, "noise", false),
+        knob(4, "mix", false),
+        knob(5, "output", true),
+    ],
+    display: None,
+    mark: mark(6),
+    hint: None,
+    labels: &[],
+    text: worn_text,
+    parse: worn_parse,
+    sound: |_, _| unreachable!(),
+    rings: false,
+};
+fn worn_text(k: usize, v: i32) -> String {
+    match k {
+        0 | 1 | 3 | 4 => percent(v),
+        2 => format!("{v} Hz"),
+        5 => tenths(v),
+        _ => String::new(),
+    }
+}
+fn worn_parse(k: usize, s: &str) -> Option<i32> {
+    parse_with(&WORN, &[10., 10., 1., 10., 10., 10.], k, s)
+}
+/// How far the pitch wanders slowly (wow) and quivers fast (flutter), as (Hz, seconds of delay swing).
+const WOW: (f32, f32) = (0.55, 0.003);
+const FLUTTER: (f32, f32) = (6.8, 0.0001);
+const HISS: f32 = 0.02;
+const TICK: f32 = 0.5;
+const TICKS: f32 = 30.;
+const TICK_HZ: f32 = 3000.;
+#[derive(Default)]
+pub struct Worn {
+    rate: f32,
+    lines: [Vec<f32>; 2],
+    at: usize,
+    wow: f32,
+    flutter: f32,
+    low: [[f32; 2]; 2],
+    hiss: u32,
+    crackle: u32,
+    ring: Band,
+}
+impl Unit for Worn {
+    const SPEC: &'static Spec = &WORN;
+    const ID: &'static str = "org.honeydew.ml-lo-fi";
+    const CLASS: [u8; 16] = *b"MLLoFi0000000000";
+    fn prepare(&mut self, rate: f32, p: &FxParams) {
+        self.rate = rate;
+        self.reset(p);
+    }
+    fn reset(&mut self, _: &FxParams) {
+        let rate = self.rate.max(8000.);
+        let size = (2. * (WOW.1 + FLUTTER.1) * rate) as usize + 8;
+        *self = Self {
+            rate: self.rate,
+            lines: [vec![0.; size], vec![0.; size]],
+            hiss: 0x1F2E_3D4C,
+            crackle: 0x5A69_7887,
+            ..Self::default()
+        };
+        self.ring.tune(TICK_HZ, 2., rate);
+    }
+    fn audio(&mut self, l: &mut [f32], r: &mut [f32], p: &FxParams) {
+        let rate = self.rate.max(8000.);
+        let wear = p.v(0) as f32 / 1000.;
+        let drive = 1. + p.v(1) as f32 / 1000. * 5.;
+        let level = 1. / drive.tanh();
+        let band = p.v(2) as f32;
+        let noise = p.v(3) as f32 / 1000.;
+        let mix = p.v(4) as f32 / 1000.;
+        let gain = db(p.v(5)) as f32;
+        let (wow, flutter) = (wear * WOW.1 * rate, wear * FLUTTER.1 * rate);
+        let (hiss, crackle) = (noise * HISS, noise);
+        let chance = crackle * TICKS / rate;
+        let pole = 1. - (-std::f32::consts::TAU * band.min(rate * 0.45) / rate).exp();
+        let open = band >= 19999.;
+        let size = self.lines[0].len();
+        if size < 8 {
+            return;
+        }
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            self.wow = cycle(self.wow + WOW.0 / rate);
+            self.flutter = cycle(self.flutter + FLUTTER.0 / rate);
+            // No wear, no delay: the swing is all on the late side of the frame just written.
+            let delay = 1.
+                + wow * (1. + (self.wow * std::f32::consts::TAU).sin())
+                + flutter * (1. + (self.flutter * std::f32::consts::TAU).sin());
+            let tick = if unit_rand(&mut self.crackle) * 0.5 + 0.5 < chance {
+                unit_rand(&mut self.crackle)
+            } else {
+                0.
+            };
+            let hum = unit_rand(&mut self.hiss) * hiss + self.ring.step(tick) * crackle * TICK;
+            let dry = [clean(*a), clean(*b)];
+            let mut out = [0f32; 2];
+            for ch in 0..2 {
+                self.lines[ch][self.at] = dry[ch];
+                let back = delay.min(size as f32 - 2.);
+                let pos = self.at as f32 - back;
+                let pos = if pos < 0. { pos + size as f32 } else { pos };
+                let (i, frac) = (pos as usize % size, pos - pos.floor());
+                let (x0, x1) = (self.lines[ch][i], self.lines[ch][(i + 1) % size]);
+                let mut y = x0 + (x1 - x0) * frac;
+                if drive > 1. {
+                    y = (y * drive).tanh() * level;
+                }
+                if !open {
+                    for stage in self.low[ch].iter_mut() {
+                        *stage += pole * (y - *stage);
+                        y = *stage;
+                    }
+                }
+                out[ch] = (dry[ch] + (y + hum - dry[ch]) * mix) * gain;
+            }
+            self.at = (self.at + 1) % size;
+            *a = out[0];
+            *b = out[1];
+        }
+    }
+    fn panel(_: Arc<FxParams>) -> Arc<dyn Extension> {
+        Arc::new(Notes(&[
+            "Wow & Flutter bend the pitch; Saturation, Bandwidth and the noise are a worn tape or record.",
+        ]))
+    }
+}
+
+// ---- Vowel Filter ----
+
+pub static VOWEL: Spec = Spec {
+    name: "Rind Vowel Filter",
+    word: "VOWEL FILTER",
+    about: "Vowel filter after Loopcraft's, in the ML Studio look.",
+    settings: &[
+        setting("vowel", "Vowel", (0, 4000), 0),
+        setting("res", "Resonance", (0, 1000), 500),
+        setting("motion", "Motion", (0, 1000), 0),
+        setting("rate", "Motion rate", (1, 2000), 50),
+        setting("mix", "Mix", (0, 1000), 1000),
+        output(),
+    ],
+    studio_settings: 6,
+    version: None,
+    any_version: false,
+    fields: &[],
+    tail: &[],
+    size: wide(6),
+    cards: &[
+        card(0, "VOWEL"),
+        card(1, "RESONANCE"),
+        card(2, "MOTION"),
+        card(3, "MOTION RATE"),
+        card(4, "MIX"),
+        card(5, "OUTPUT"),
+    ],
+    controls: &[
+        knob(0, "vowel", false),
+        knob(1, "res", false),
+        knob(2, "motion", false),
+        knob(3, "rate", false),
+        knob(4, "mix", false),
+        knob(5, "output", true),
+    ],
+    display: None,
+    mark: mark(6),
+    hint: None,
+    labels: &[],
+    text: vowel_text,
+    parse: vowel_parse,
+    sound: |_, _| unreachable!(),
+    rings: false,
+};
+fn vowel_text(k: usize, v: i32) -> String {
+    match k {
+        0 => {
+            let at = v.clamp(0, 4000);
+            let (near, away) = (((at + 500) / 1000) as usize, (at - ((at + 500) / 1000) * 1000).abs());
+            let name = ["A", "E", "I", "O", "U"][near.min(4)];
+            if away < 50 { name.to_string() } else { format!("{name} {:+.1}", (at as f64 - near as f64 * 1000.) / 1000.) }
+        }
+        1 | 2 | 4 => percent(v),
+        3 => hz100(v),
+        5 => tenths(v),
+        _ => String::new(),
+    }
+}
+fn vowel_parse(k: usize, s: &str) -> Option<i32> {
+    if k == 0 {
+        if let Some(i) = ["A", "E", "I", "O", "U"].iter().position(|n| s.trim().eq_ignore_ascii_case(n)) {
+            return Some(i as i32 * 1000);
+        }
+        return parse_with(&VOWEL, &[1000.; 6], k, s);
+    }
+    parse_with(&VOWEL, &[1000., 10., 10., 100., 10., 10.], k, s)
+}
+/// Formants of A, E, I, O, U (Peterson & Barney, 1952, men's averages), in Hz.
+const VOWELS: [[f32; 3]; 5] = [
+    [730., 1090., 2440.],
+    [530., 1840., 2480.],
+    [270., 2290., 3010.],
+    [570., 840., 2410.],
+    [300., 870., 2240.],
+];
+const FORMANT_LEVELS: [f32; 3] = [1., 0.6, 0.35];
+fn formants(vowel: f32) -> [f32; 3] {
+    let at = vowel.clamp(0., 4.);
+    let from = (at as usize).min(3);
+    let share = at - from as f32;
+    std::array::from_fn(|n| VOWELS[from][n] * (VOWELS[from + 1][n] / VOWELS[from][n]).powf(share))
+}
+#[derive(Default)]
+pub struct Vowel {
+    rate: f32,
+    bands: [[Band; 3]; 2],
+    phase: f32,
+    tick: u8,
+}
+impl Unit for Vowel {
+    const SPEC: &'static Spec = &VOWEL;
+    const ID: &'static str = "org.honeydew.ml-vowel-filter";
+    const CLASS: [u8; 16] = *b"MLVowelFilter001";
+    fn prepare(&mut self, rate: f32, p: &FxParams) {
+        self.reset(p);
+        self.rate = rate;
+    }
+    fn reset(&mut self, _: &FxParams) {
+        let rate = self.rate;
+        *self = Self::default();
+        self.rate = rate;
+    }
+    fn audio(&mut self, l: &mut [f32], r: &mut [f32], p: &FxParams) {
+        let rate = self.rate.max(8000.);
+        let vowel = p.v(0) as f32 / 1000.;
+        let res = p.v(1) as f32 / 1000.;
+        let sweep = p.v(2) as f32 / 1000. * 2.;
+        let lfo = p.v(3) as f32 / 100. / rate;
+        let mix = p.v(4) as f32 / 1000.;
+        let gain = db(p.v(5)) as f32;
+        let q = 2. + res * 18.;
+        let makeup = 2. + 2. * res;
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            self.phase = cycle(self.phase + lfo);
+            if self.tick == 0 {
+                let moved = vowel + sweep * (self.phase * std::f32::consts::TAU).sin();
+                let hz = formants(moved);
+                for side in self.bands.iter_mut() {
+                    for (band, hz) in side.iter_mut().zip(hz) {
+                        // Only the coefficients change: the filter's memory stays.
+                        band.tune(hz, q, rate);
+                    }
+                }
+            }
+            self.tick = (self.tick + 1) % 16;
+            let dry = [clean(*a), clean(*b)];
+            let mut out = [0f32; 2];
+            for ch in 0..2 {
+                let mut wet = 0.;
+                for (band, level) in self.bands[ch].iter_mut().zip(FORMANT_LEVELS) {
+                    wet += band.step(dry[ch]) * level;
+                }
+                out[ch] = (dry[ch] + (wet * makeup - dry[ch]) * mix) * gain;
+            }
+            *a = out[0];
+            *b = out[1];
+        }
+    }
+    fn panel(_: Arc<FxParams>) -> Arc<dyn Extension> {
+        Arc::new(Notes(&[
+            "Three band-passes on the formants of a vowel. Vowel runs A, E, I, O, U; Motion sweeps it with an LFO.",
         ]))
     }
 }

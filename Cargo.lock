@@ -2012,19 +2012,23 @@ dependencies = [
  "libc",
  "midir",
  "miniz_oxide 0.9.1",
+ "ml-auto-pan",
  "ml-bitcrusher",
  "ml-de-esser",
  "ml-exciter",
  "ml-frequency-shift",
+ "ml-lo-fi",
  "ml-meter",
  "ml-multiband-delay",
  "ml-phase",
  "ml-pitch-shift",
  "ml-reference",
+ "ml-ring-modulator",
  "ml-riser",
  "ml-spectral-compressor",
  "ml-split",
  "ml-tuner",
+ "ml-vowel-filter",
  "ml-waveshaper",
  "objc2 0.5.3",
  "objc2 0.6.5",
@@ -2870,6 +2874,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ml-auto-pan"
+version = "0.0.1"
+dependencies = [
+ "ml-mix-core",
+ "nih_plug",
+ "os-plugkit",
+]
+
+[[package]]
 name = "ml-bitcrusher"
 version = "0.0.1"
 dependencies = [
@@ -2901,6 +2914,15 @@ name = "ml-frequency-shift"
 version = "0.0.1"
 dependencies = [
  "ml-utility-core",
+ "nih_plug",
+ "os-plugkit",
+]
+
+[[package]]
+name = "ml-lo-fi"
+version = "0.0.1"
+dependencies = [
+ "ml-mix-core",
  "nih_plug",
  "os-plugkit",
 ]
@@ -2960,6 +2982,15 @@ dependencies = [
 
 [[package]]
 name = "ml-reference"
+version = "0.0.1"
+dependencies = [
+ "ml-mix-core",
+ "nih_plug",
+ "os-plugkit",
+]
+
+[[package]]
+name = "ml-ring-modulator"
 version = "0.0.1"
 dependencies = [
  "ml-mix-core",
@@ -3042,6 +3073,15 @@ dependencies = [
  "os-engine",
  "os-plugkit",
  "os-ui",
+]
+
+[[package]]
+name = "ml-vowel-filter"
+version = "0.0.1"
+dependencies = [
+ "ml-mix-core",
+ "nih_plug",
+ "os-plugkit",
 ]
 
 [[package]]

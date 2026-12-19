@@ -81,6 +81,10 @@ ml-waveshaper = { path = "vendor/ml-studio/ml-waveshaper", features = ["linked",
 ml-bitcrusher = { path = "vendor/ml-studio/ml-bitcrusher", features = ["linked", "embed"] }
 ml-exciter = { path = "vendor/ml-studio/ml-exciter", features = ["linked", "embed"] }
 ml-spectral-compressor = { path = "vendor/ml-studio/ml-spectral-compressor", features = ["linked", "embed"] }
+ml-auto-pan = { path = "vendor/ml-studio/ml-auto-pan", features = ["linked", "embed"] }
+ml-lo-fi = { path = "vendor/ml-studio/ml-lo-fi", features = ["linked", "embed"] }
+ml-ring-modulator = { path = "vendor/ml-studio/ml-ring-modulator", features = ["linked", "embed"] }
+ml-vowel-filter = { path = "vendor/ml-studio/ml-vowel-filter", features = ["linked", "embed"] }
 rind-fm = { path = "vendor/ml-studio/rind-fm", features = ["linked", "embed"] }
 rind-ob = { path = "vendor/ml-studio/rind-ob", features = ["linked", "embed"] }
 rind-odin = { path = "vendor/ml-studio/rind-odin", features = ["linked", "embed"] }
