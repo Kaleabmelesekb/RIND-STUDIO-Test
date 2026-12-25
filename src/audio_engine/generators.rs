@@ -18,6 +18,7 @@ use honeydew_audio::gmsynth::{self, GmSynth};
 use honeydew_audio::instrument::{Instrument, InstrumentModule};
 use honeydew_audio::minisynth::MiniSynth;
 use honeydew_audio::soundfont::SoundFontPlayer;
+use honeydew_audio::wavetable::Wavetable;
 use honeydew_audio::stream::Rings;
 use honeydew_audio::supersaw::SuperSaw;
 use honeydew_audio::three_osc::ThreeOsc;
@@ -54,6 +55,7 @@ fn instrument(
             )))
         }
         23 => Some(Box::new(SuperSaw::new(sample_rate))),
+        1200 => Some(Box::new(Wavetable::new(sample_rate))),
         33 => Some(Box::new(super::slicer::instrument(
             channel,
             module,

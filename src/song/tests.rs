@@ -113,6 +113,7 @@ fn names_are_the_menu_labels() {
             "Slicer",
             "3x Osc",
             "SoundFont Player",
+            "Wavetable",
         ]
     );
 }

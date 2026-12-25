@@ -1065,6 +1065,46 @@ const SOUNDFONT_PLAYER: &[P] = &[
     ),
 ];
 
+// ---- 1200 Wavetable (ported from LoopCraft) ----
+
+const WT_TABLES: &[&str] = &["Organ", "Vocal", "Digital", "Sweep"];
+
+const WAVETABLE: &[P] = &[
+    P::ENABLE,                             // 0
+    P::menu("Table", 0.0, WT_TABLES),      // 1
+    P::plain("Position", 0.0),             // 2
+    P::cont(
+        "Unison",
+        0.5,
+        Display::Custom(|v| Fmt::new(0, "").apply(honeydew_audio::wavetable::unison_count(v) as f64)),
+    ), // 3
+    P::plain("Detune", 0.3),               // 4
+    P::plain("Spread", 0.5),               // 5
+    P::cont(
+        "LFO Rate",
+        0.35,
+        Display::Custom(|v| Fmt::new(2, " Hz").apply(f64::from(honeydew_audio::wavetable::lfo_hz(v)))),
+    ), // 6
+    P::plain("LFO Depth", 0.0),            // 7
+    P::cont(
+        "Attack",
+        0.02,
+        Display::Custom(|v| Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))),
+    ), // 8
+    P::cont(
+        "Decay",
+        0.3,
+        Display::Custom(|v| Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))),
+    ), // 9
+    P::plain("Sustain", 0.8),              // 10
+    P::cont(
+        "Release",
+        0.25,
+        Display::Custom(|v| Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))),
+    ), // 11
+    P::plain("Level", 0.75),               // 12
+];
+
 pub static MODULES: &[ModuleSpec] = &[
     ModuleSpec::instrument(
         0,
@@ -1108,6 +1148,13 @@ pub static MODULES: &[ModuleSpec] = &[
         "3x Osc",
         THREE_OSC,
         &["OSC", "PAN", "VOL", "CUT", "RES", "PITCH", "FILT", "MISC"],
+    ),
+    ModuleSpec::instrument(
+        1200,
+        "Wavetable",
+        "Wavetable",
+        WAVETABLE,
+        &["OSC", "LFO", "ENVELOPE"],
     ),
     ModuleSpec::instrument(
         52,
