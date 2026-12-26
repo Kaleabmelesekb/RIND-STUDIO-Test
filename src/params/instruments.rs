@@ -1065,54 +1065,61 @@ const SOUNDFONT_PLAYER: &[P] = &[
     ),
 ];
 
-// ---- 1200 Wavetable (ported from LoopCraft) ----
+// ---- 1200 Wavetable (the LoopCraft instrument; ranges and defaults are the original's) ----
 
-const WT_TABLES: &[&str] = &["Organ", "Vocal", "Digital", "Sweep"];
+const WT_TABLES: &[&str] = &["Shapes", "Pulse width", "Formant", "Harmonics"];
 
 const WAVETABLE: &[P] = &[
     P::ENABLE,                        // 0
     P::menu("Table", 0.0, WT_TABLES), // 1
-    P::plain("Position", 0.0),        // 2
-    P::cont(
-        "Unison",
-        0.5,
-        Display::Custom(|v| {
-            Fmt::new(0, "").apply(honeydew_audio::wavetable::unison_count(v) as f64)
-        }),
-    ), // 3
-    P::plain("Detune", 0.3),          // 4
-    P::plain("Spread", 0.5),          // 5
+    P::plain("Position", 0.5),        // 2
     P::cont(
         "LFO Rate",
-        0.35,
+        0.047_619_05,
         Display::Custom(|v| {
             Fmt::new(2, " Hz").apply(f64::from(honeydew_audio::wavetable::lfo_hz(v)))
         }),
-    ), // 6
-    P::plain("LFO Depth", 0.0),       // 7
+    ), // 3
+    P::plain("LFO Depth", 0.0),       // 4
     P::cont(
-        "Attack",
-        0.02,
+        "Unison",
+        0.0,
         Display::Custom(|v| {
-            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))
+            Fmt::new(0, "").apply(honeydew_audio::wavetable::unison_count(v) as f64)
+        }),
+    ), // 5
+    P::plain("Detune", 0.25),         // 6
+    P::plain("Spread", 0.5),          // 7
+    P::cont(
+        "Cutoff",
+        1.0,
+        Display::Custom(|v| {
+            Fmt::new(0, " Hz").apply(f64::from(honeydew_audio::wavetable::cutoff_hz(v)))
         }),
     ), // 8
+    P::plain("Resonance", 0.0),       // 9
+    P::cont(
+        "Attack",
+        0.0025,
+        Display::Custom(|v| {
+            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::attack_seconds(v)))
+        }),
+    ), // 10
     P::cont(
         "Decay",
-        0.3,
+        0.075,
         Display::Custom(|v| {
-            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))
-        }),
-    ), // 9
-    P::plain("Sustain", 0.8),         // 10
-    P::cont(
-        "Release",
-        0.25,
-        Display::Custom(|v| {
-            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::stage_seconds(v)))
+            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::long_seconds(v)))
         }),
     ), // 11
-    P::plain("Level", 0.75),          // 12
+    P::plain("Sustain", 0.7),         // 12
+    P::cont(
+        "Release",
+        0.05,
+        Display::Custom(|v| {
+            Fmt::new(3, " s").apply(f64::from(honeydew_audio::wavetable::long_seconds(v)))
+        }),
+    ), // 13
 ];
 
 pub static MODULES: &[ModuleSpec] = &[
@@ -1171,6 +1178,6 @@ pub static MODULES: &[ModuleSpec] = &[
         "Wavetable",
         "Wavetable",
         WAVETABLE,
-        &["OSC", "LFO", "ENVELOPE"],
+        &["OSC", "FILTER", "ENVELOPE"],
     ),
 ];

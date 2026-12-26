@@ -58,8 +58,8 @@ const OVERVIEW: [(u16, &str, &str, usize, &[&str]); 9] = [
         1200,
         "Wavetable",
         "Wavetable",
-        13,
-        &["OSC", "LFO", "ENVELOPE"],
+        14,
+        &["OSC", "FILTER", "ENVELOPE"],
     ),
 ];
 
