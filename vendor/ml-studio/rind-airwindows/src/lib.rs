@@ -37,20 +37,88 @@ pub const FX_SETTING: usize = 0;
 pub const START_FX: i32 = 112;
 
 pub static SETTINGS: [Setting; 11] = [
-    Setting { id: "fx", name: "Effect", range: (0, 138), start: START_FX, magnet: None },
-    Setting { id: "p1", name: "Parameter 1", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p2", name: "Parameter 2", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p3", name: "Parameter 3", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p4", name: "Parameter 4", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p5", name: "Parameter 5", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p6", name: "Parameter 6", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p7", name: "Parameter 7", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p8", name: "Parameter 8", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p9", name: "Parameter 9", range: (0, 1000), start: 500, magnet: None },
-    Setting { id: "p10", name: "Parameter 10", range: (0, 1000), start: 500, magnet: None },
+    Setting {
+        id: "fx",
+        name: "Effect",
+        range: (0, 138),
+        start: START_FX,
+        magnet: None,
+    },
+    Setting {
+        id: "p1",
+        name: "Parameter 1",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p2",
+        name: "Parameter 2",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p3",
+        name: "Parameter 3",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p4",
+        name: "Parameter 4",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p5",
+        name: "Parameter 5",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p6",
+        name: "Parameter 6",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p7",
+        name: "Parameter 7",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p8",
+        name: "Parameter 8",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p9",
+        name: "Parameter 9",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
+    Setting {
+        id: "p10",
+        name: "Parameter 10",
+        range: (0, 1000),
+        start: 500,
+        magnet: None,
+    },
 ];
 
-pub static IDS: [&str; 11] = ["fx", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"];
+pub static IDS: [&str; 11] = [
+    "fx", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10",
+];
 
 pub static SPEC: Spec = Spec {
     name: "Airwindows",
@@ -66,7 +134,12 @@ pub static SPEC: Spec = Spec {
     cards: &[],
     controls: &[],
     display: None,
-    mark: Mark { x: 744., y: 458., anchor: 1., stacked: false },
+    mark: Mark {
+        x: 744.,
+        y: 458.,
+        anchor: 1.,
+        stacked: false,
+    },
     hint: None,
     labels: &[],
     text,
@@ -91,9 +164,16 @@ fn text(k: usize, v: i32) -> String {
 fn parse(k: usize, t: &str) -> Option<i32> {
     let word = t.split_whitespace().next()?;
     if k == FX_SETTING {
-        return FX.iter().position(|f| f.name.eq_ignore_ascii_case(word)).map(|i| i as i32);
+        return FX
+            .iter()
+            .position(|f| f.name.eq_ignore_ascii_case(word))
+            .map(|i| i as i32);
     }
-    let n = word.trim_end_matches('%').parse::<f64>().ok().filter(|n| n.is_finite())?;
+    let n = word
+        .trim_end_matches('%')
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())?;
     Some(((n * 10.).round() as i32).clamp(0, 1000))
 }
 
@@ -116,7 +196,11 @@ impl Engine {
         }
         let mut buf = [0 as c_char; 96];
         unsafe { aw_display(self.0, p as c_int, buf.as_mut_ptr(), buf.len() as c_int) };
-        let bytes: Vec<u8> = buf.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+        let bytes: Vec<u8> = buf
+            .iter()
+            .take_while(|&&c| c != 0)
+            .map(|&c| c as u8)
+            .collect();
         String::from_utf8_lossy(&bytes).trim().to_string()
     }
 }
@@ -136,7 +220,11 @@ pub struct Airwindows {
 }
 impl Default for Airwindows {
     fn default() -> Self {
-        Self { rate: 44100., engine: None, sent: [-1; PARAMS] }
+        Self {
+            rate: 44100.,
+            engine: None,
+            sent: [-1; PARAMS],
+        }
     }
 }
 impl Airwindows {
@@ -182,7 +270,14 @@ impl Unit for Airwindows {
         let mut at = 0;
         while at < n {
             let len = (n - at).min(512);
-            unsafe { aw_process(e.0, l[at..].as_mut_ptr(), r[at..].as_mut_ptr(), len as c_int) };
+            unsafe {
+                aw_process(
+                    e.0,
+                    l[at..].as_mut_ptr(),
+                    r[at..].as_mut_ptr(),
+                    len as c_int,
+                )
+            };
             at += len;
         }
         for x in l[..n].iter_mut().chain(&mut r[..n]) {

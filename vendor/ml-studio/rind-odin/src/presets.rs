@@ -24,7 +24,10 @@ fn read() -> Option<Bank> {
         Some(s)
     };
     let head = take(4)?;
-    let (cats, count) = (usize::from(u16::from_le_bytes([head[0], head[1]])), usize::from(u16::from_le_bytes([head[2], head[3]])));
+    let (cats, count) = (
+        usize::from(u16::from_le_bytes([head[0], head[1]])),
+        usize::from(u16::from_le_bytes([head[2], head[3]])),
+    );
     let mut categories = Vec::with_capacity(cats);
     for _ in 0..cats {
         let n = usize::from(take(1)?[0]);
@@ -35,12 +38,24 @@ fn read() -> Option<Bank> {
         let h = take(2)?;
         let name = std::str::from_utf8(take(usize::from(h[1]))?).ok()?;
         let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
-        patches.push(Patch { category: usize::from(h[0]), name, data: take(n)? });
+        patches.push(Patch {
+            category: usize::from(h[0]),
+            name,
+            data: take(n)?,
+        });
     }
-    Some(Bank { categories, patches })
+    Some(Bank {
+        categories,
+        patches,
+    })
 }
 
 pub fn bank() -> &'static Bank {
     static B: OnceLock<Bank> = OnceLock::new();
-    B.get_or_init(|| read().unwrap_or(Bank { categories: Vec::new(), patches: Vec::new() }))
+    B.get_or_init(|| {
+        read().unwrap_or(Bank {
+            categories: Vec::new(),
+            patches: Vec::new(),
+        })
+    })
 }

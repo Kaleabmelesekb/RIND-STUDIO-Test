@@ -96,7 +96,9 @@ pub const fn op_k(n: usize, i: usize) -> usize {
 }
 
 /// The saved state's tail: the voice's bank and place (255: edited) and its name.
-const TAIL: [u8; 12] = [255, 0, b'I', b'N', b'I', b'T', b' ', b'V', b'O', b'I', b'C', b'E'];
+const TAIL: [u8; 12] = [
+    255, 0, b'I', b'N', b'I', b'T', b' ', b'V', b'O', b'I', b'C', b'E',
+];
 
 pub static SPEC: Spec = Spec {
     name: "Rind FM",
@@ -112,7 +114,12 @@ pub static SPEC: Spec = Spec {
     cards: &[],
     controls: &[],
     display: None,
-    mark: Mark { x: 744., y: 548., anchor: 1., stacked: false },
+    mark: Mark {
+        x: 744.,
+        y: 548.,
+        anchor: 1.,
+        stacked: false,
+    },
     hint: None,
     labels: &[],
     text,
@@ -121,10 +128,19 @@ pub static SPEC: Spec = Spec {
     rings: true,
 };
 
-const NOTES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTES: [&str; 12] = [
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+];
 const CURVES: [&str; 4] = ["-LIN", "-EXP", "+EXP", "+LIN"];
 const ENGINES: [&str; 3] = ["Modern", "Mark I", "OPL"];
-const WAVES: [&str; 6] = ["Triangle", "Saw down", "Saw up", "Square", "Sine", "Sample+hold"];
+const WAVES: [&str; 6] = [
+    "Triangle",
+    "Saw down",
+    "Saw up",
+    "Square",
+    "Sine",
+    "Sample+hold",
+];
 
 fn text(k: usize, v: i32) -> String {
     let on_off = |v: i32| if v != 0 { "On" } else { "Off" }.to_string();
@@ -160,7 +176,12 @@ fn text(k: usize, v: i32) -> String {
 fn parse(k: usize, t: &str) -> Option<i32> {
     let s = SETTINGS.get(k)?;
     let word = t.split_whitespace().next()?;
-    let find = |names: &[&str]| names.iter().position(|n| n.eq_ignore_ascii_case(word)).map(|i| i as i32);
+    let find = |names: &[&str]| {
+        names
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(word))
+            .map(|i| i as i32)
+    };
     let v = if k % 21 == OP_LC || k % 21 == OP_RC {
         if k < PEG_R { find(&CURVES) } else { None }
     } else if k == LFO_WAVE {
@@ -219,7 +240,12 @@ pub struct Fm {
 }
 impl Default for Fm {
     fn default() -> Self {
-        Self { engine: Engine::new(), made: None, sent: None, gain: 1. }
+        Self {
+            engine: Engine::new(),
+            made: None,
+            sent: None,
+            gain: 1.,
+        }
     }
 }
 impl Fm {

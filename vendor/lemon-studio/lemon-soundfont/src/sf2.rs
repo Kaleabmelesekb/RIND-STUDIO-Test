@@ -71,9 +71,20 @@ pub mod g {
 pub fn default_gens() -> [i32; g::COUNT] {
     let mut d = [0i32; g::COUNT];
     d[g::FILTER_FC] = 13500;
-    for i in [g::MODLFO_DELAY, g::VIBLFO_DELAY, g::MODENV_DELAY, g::MODENV_ATTACK, g::MODENV_HOLD, g::MODENV_DECAY, g::MODENV_RELEASE,
-        g::VOLENV_DELAY, g::VOLENV_ATTACK, g::VOLENV_HOLD, g::VOLENV_DECAY, g::VOLENV_RELEASE]
-    {
+    for i in [
+        g::MODLFO_DELAY,
+        g::VIBLFO_DELAY,
+        g::MODENV_DELAY,
+        g::MODENV_ATTACK,
+        g::MODENV_HOLD,
+        g::MODENV_DECAY,
+        g::MODENV_RELEASE,
+        g::VOLENV_DELAY,
+        g::VOLENV_ATTACK,
+        g::VOLENV_HOLD,
+        g::VOLENV_DECAY,
+        g::VOLENV_RELEASE,
+    ] {
         d[i] = -12000;
     }
     d[g::KEY_RANGE] = 127 << 8;
@@ -95,17 +106,29 @@ fn clamp_gen(op: usize, v: i32) -> i32 {
     let (lo, hi) = match op {
         g::FILTER_FC => (1500, 13500),
         g::FILTER_Q => (0, 960),
-        g::MODLFO_TO_PITCH | g::VIBLFO_TO_PITCH | g::MODENV_TO_PITCH | g::MODLFO_TO_FC | g::MODENV_TO_FC => (-12000, 12000),
+        g::MODLFO_TO_PITCH
+        | g::VIBLFO_TO_PITCH
+        | g::MODENV_TO_PITCH
+        | g::MODLFO_TO_FC
+        | g::MODENV_TO_FC => (-12000, 12000),
         g::MODLFO_TO_VOL => (-960, 960),
         g::CHORUS | g::REVERB => (0, 1000),
         g::PAN => (-500, 500),
         g::MODLFO_DELAY | g::VIBLFO_DELAY | g::MODENV_DELAY | g::VOLENV_DELAY => (-12000, 5000),
         g::MODLFO_FREQ | g::VIBLFO_FREQ => (-16000, 4500),
-        g::MODENV_ATTACK | g::VOLENV_ATTACK | g::MODENV_DECAY | g::VOLENV_DECAY | g::MODENV_RELEASE | g::VOLENV_RELEASE => (-12000, 8000),
+        g::MODENV_ATTACK
+        | g::VOLENV_ATTACK
+        | g::MODENV_DECAY
+        | g::VOLENV_DECAY
+        | g::MODENV_RELEASE
+        | g::VOLENV_RELEASE => (-12000, 8000),
         g::MODENV_HOLD | g::VOLENV_HOLD => (-12000, 5000),
         g::MODENV_SUSTAIN => (0, 1000),
         g::VOLENV_SUSTAIN => (0, 1440),
-        g::KEY_TO_MODENV_HOLD | g::KEY_TO_MODENV_DECAY | g::KEY_TO_VOLENV_HOLD | g::KEY_TO_VOLENV_DECAY => (-1200, 1200),
+        g::KEY_TO_MODENV_HOLD
+        | g::KEY_TO_MODENV_DECAY
+        | g::KEY_TO_VOLENV_HOLD
+        | g::KEY_TO_VOLENV_DECAY => (-1200, 1200),
         g::ATTENUATION => (0, 1440),
         g::COARSE_TUNE => (-120, 120),
         g::FINE_TUNE => (-99, 99),
@@ -128,7 +151,10 @@ pub struct Modulator {
 impl Modulator {
     /// Two modulators are the same one when all but the amount match (§9.5.1).
     fn same(&self, o: &Modulator) -> bool {
-        self.src == o.src && self.dest == o.dest && self.amt_src == o.amt_src && self.transform == o.transform
+        self.src == o.src
+            && self.dest == o.dest
+            && self.amt_src == o.amt_src
+            && self.transform == o.transform
     }
 }
 
@@ -136,25 +162,85 @@ impl Modulator {
 pub fn default_modulators() -> Vec<Modulator> {
     vec![
         // velocity → initial attenuation (negative unipolar concave), 960 cB
-        Modulator { src: 0x0502, dest: g::ATTENUATION as u16, amount: 960, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x0502,
+            dest: g::ATTENUATION as u16,
+            amount: 960,
+            amt_src: 0,
+            transform: 0,
+        },
         // velocity → filter cutoff (negative unipolar linear), −2400 cents
-        Modulator { src: 0x0102, dest: g::FILTER_FC as u16, amount: -2400, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x0102,
+            dest: g::FILTER_FC as u16,
+            amount: -2400,
+            amt_src: 0,
+            transform: 0,
+        },
         // channel pressure → vibrato LFO pitch, 50 cents
-        Modulator { src: 0x000D, dest: g::VIBLFO_TO_PITCH as u16, amount: 50, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x000D,
+            dest: g::VIBLFO_TO_PITCH as u16,
+            amount: 50,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC1 → vibrato LFO pitch, 50 cents
-        Modulator { src: 0x0081, dest: g::VIBLFO_TO_PITCH as u16, amount: 50, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x0081,
+            dest: g::VIBLFO_TO_PITCH as u16,
+            amount: 50,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC7 → attenuation (negative unipolar concave), 960 cB
-        Modulator { src: 0x0587, dest: g::ATTENUATION as u16, amount: 960, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x0587,
+            dest: g::ATTENUATION as u16,
+            amount: 960,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC10 → pan (bipolar linear), 1000
-        Modulator { src: 0x028A, dest: g::PAN as u16, amount: 1000, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x028A,
+            dest: g::PAN as u16,
+            amount: 1000,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC11 → attenuation (negative unipolar concave), 960 cB
-        Modulator { src: 0x058B, dest: g::ATTENUATION as u16, amount: 960, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x058B,
+            dest: g::ATTENUATION as u16,
+            amount: 960,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC91 → reverb send, 200
-        Modulator { src: 0x00DB, dest: g::REVERB as u16, amount: 200, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x00DB,
+            dest: g::REVERB as u16,
+            amount: 200,
+            amt_src: 0,
+            transform: 0,
+        },
         // CC93 → chorus send, 200
-        Modulator { src: 0x00DD, dest: g::CHORUS as u16, amount: 200, amt_src: 0, transform: 0 },
+        Modulator {
+            src: 0x00DD,
+            dest: g::CHORUS as u16,
+            amount: 200,
+            amt_src: 0,
+            transform: 0,
+        },
         // pitch wheel × wheel sensitivity → fine tune, 12700
-        Modulator { src: 0x020E, dest: g::FINE_TUNE as u16, amount: 12700, amt_src: 0x0010, transform: 0 },
+        Modulator {
+            src: 0x020E,
+            dest: g::FINE_TUNE as u16,
+            amount: 12700,
+            amt_src: 0x0010,
+            transform: 0,
+        },
     ]
 }
 
@@ -167,16 +253,25 @@ pub struct Zone {
 
 impl Zone {
     fn get(&self, op: usize) -> Option<i16> {
-        self.gens.iter().rev().find(|(o, _)| *o as usize == op).map(|(_, v)| *v)
+        self.gens
+            .iter()
+            .rev()
+            .find(|(o, _)| *o as usize == op)
+            .map(|(_, v)| *v)
     }
 
     fn range(&self, op: usize) -> (u8, u8) {
-        self.get(op).map_or((0, 127), |v| ((v as u16 & 0xFF) as u8, ((v as u16) >> 8) as u8))
+        self.get(op).map_or((0, 127), |v| {
+            ((v as u16 & 0xFF) as u8, ((v as u16) >> 8) as u8)
+        })
     }
 
     /// The instrument (preset zone) or sample (instrument zone) the zone plays, when it is not a global zone.
     fn link(&self, op: usize) -> Option<usize> {
-        self.gens.last().filter(|(o, _)| *o as usize == op).map(|(_, v)| *v as u16 as usize)
+        self.gens
+            .last()
+            .filter(|(o, _)| *o as usize == op)
+            .map(|(_, v)| *v as u16 as usize)
     }
 }
 
@@ -239,7 +334,12 @@ fn u32_at(b: &[u8], o: usize) -> u32 {
 
 fn name20(b: &[u8]) -> String {
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
-    b[..end].iter().map(|&c| c as char).collect::<String>().trim_end().to_string()
+    b[..end]
+        .iter()
+        .map(|&c| c as char)
+        .collect::<String>()
+        .trim_end()
+        .to_string()
 }
 
 /// The chunks of one RIFF list body.
@@ -288,29 +388,64 @@ impl Font {
             }
         }
         let get = |name: &[u8], size: usize| -> Result<&[u8], String> {
-            let c = pdta.iter().find(|(i, _)| *i == name).map(|(_, b)| *b).ok_or_else(|| format!("missing {}", String::from_utf8_lossy(name)))?;
+            let c = pdta
+                .iter()
+                .find(|(i, _)| *i == name)
+                .map(|(_, b)| *b)
+                .ok_or_else(|| format!("missing {}", String::from_utf8_lossy(name)))?;
             if c.len() % size != 0 || c.len() < size {
                 return Err(format!("bad {} chunk", String::from_utf8_lossy(name)));
             }
             Ok(c)
         };
-        let (phdr, pbag, pmod, pgen) = (get(b"phdr", 38)?, get(b"pbag", 4)?, get(b"pmod", 10)?, get(b"pgen", 4)?);
-        let (inst, ibag, imod, igen, shdr) = (get(b"inst", 22)?, get(b"ibag", 4)?, get(b"imod", 10)?, get(b"igen", 4)?, get(b"shdr", 46)?);
-        font.data = Arc::new(smpl.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect());
+        let (phdr, pbag, pmod, pgen) = (
+            get(b"phdr", 38)?,
+            get(b"pbag", 4)?,
+            get(b"pmod", 10)?,
+            get(b"pgen", 4)?,
+        );
+        let (inst, ibag, imod, igen, shdr) = (
+            get(b"inst", 22)?,
+            get(b"ibag", 4)?,
+            get(b"imod", 10)?,
+            get(b"igen", 4)?,
+            get(b"shdr", 46)?,
+        );
+        font.data = Arc::new(
+            smpl.chunks_exact(2)
+                .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                .collect(),
+        );
 
-        let zones = |bag: &[u8], gv: &[u8], md: &[u8], first: usize, last: usize, link: usize| -> Vec<(Option<usize>, Zone)> {
+        let zones = |bag: &[u8],
+                     gv: &[u8],
+                     md: &[u8],
+                     first: usize,
+                     last: usize,
+                     link: usize|
+         -> Vec<(Option<usize>, Zone)> {
             let nbag = bag.len() / 4;
             let mut out = Vec::new();
             for z in first..last.min(nbag.saturating_sub(1)) {
                 let (g0, m0) = (u16_at(bag, z * 4) as usize, u16_at(bag, z * 4 + 2) as usize);
-                let (g1, m1) = (u16_at(bag, z * 4 + 4) as usize, u16_at(bag, z * 4 + 6) as usize);
+                let (g1, m1) = (
+                    u16_at(bag, z * 4 + 4) as usize,
+                    u16_at(bag, z * 4 + 6) as usize,
+                );
                 let mut zone = Zone::default();
                 for i in g0..g1.min(gv.len() / 4) {
-                    zone.gens.push((u16_at(gv, i * 4), u16_at(gv, i * 4 + 2) as i16));
+                    zone.gens
+                        .push((u16_at(gv, i * 4), u16_at(gv, i * 4 + 2) as i16));
                 }
                 for i in m0..m1.min(md.len() / 10) {
                     let o = i * 10;
-                    zone.mods.push(Modulator { src: u16_at(md, o), dest: u16_at(md, o + 2), amount: u16_at(md, o + 4) as i16, amt_src: u16_at(md, o + 6), transform: u16_at(md, o + 8) });
+                    zone.mods.push(Modulator {
+                        src: u16_at(md, o),
+                        dest: u16_at(md, o + 2),
+                        amount: u16_at(md, o + 4) as i16,
+                        amt_src: u16_at(md, o + 6),
+                        transform: u16_at(md, o + 8),
+                    });
                 }
                 out.push((zone.link(link), zone));
             }
@@ -332,16 +467,32 @@ impl Font {
         let ni = inst.len() / 22;
         for i in 0..ni.saturating_sub(1) {
             let o = i * 22;
-            let (first, last) = (u16_at(inst, o + 20) as usize, u16_at(inst, o + 22 + 20) as usize);
+            let (first, last) = (
+                u16_at(inst, o + 20) as usize,
+                u16_at(inst, o + 22 + 20) as usize,
+            );
             let (global, zones) = split(zones(ibag, igen, imod, first, last, g::SAMPLE_ID));
-            font.instruments.push(Instrument { name: name20(&inst[o..o + 20]), global, zones });
+            font.instruments.push(Instrument {
+                name: name20(&inst[o..o + 20]),
+                global,
+                zones,
+            });
         }
         let np = phdr.len() / 38;
         for i in 0..np.saturating_sub(1) {
             let o = i * 38;
-            let (first, last) = (u16_at(phdr, o + 24) as usize, u16_at(phdr, o + 38 + 24) as usize);
+            let (first, last) = (
+                u16_at(phdr, o + 24) as usize,
+                u16_at(phdr, o + 38 + 24) as usize,
+            );
             let (global, zones) = split(zones(pbag, pgen, pmod, first, last, g::INSTRUMENT));
-            font.presets.push(Preset { name: name20(&phdr[o..o + 20]), program: u16_at(phdr, o + 20), bank: u16_at(phdr, o + 22), global, zones });
+            font.presets.push(Preset {
+                name: name20(&phdr[o..o + 20]),
+                program: u16_at(phdr, o + 20),
+                bank: u16_at(phdr, o + 22),
+                global,
+                zones,
+            });
         }
         font.presets.sort_by_key(|p| (p.bank, p.program));
         let ns = shdr.len() / 46;
@@ -364,12 +515,16 @@ impl Font {
 
     /// The preset at (bank, program), if the font has one.
     pub fn find(&self, bank: u16, program: u16) -> Option<usize> {
-        self.presets.iter().position(|p| p.bank == bank && p.program == program)
+        self.presets
+            .iter()
+            .position(|p| p.bank == bank && p.program == program)
     }
 
     /// What preset `p` plays for `key` at `vel` (§9.4): every matching preset zone × matching instrument zone.
     pub fn voices(&self, p: usize, key: u8, vel: u8) -> Vec<VoiceSpec> {
-        let Some(preset) = self.presets.get(p) else { return Vec::new() };
+        let Some(preset) = self.presets.get(p) else {
+            return Vec::new();
+        };
         let inside = |z: &Zone, op: usize, v: u8| {
             let (lo, hi) = z.range(op);
             lo <= v && v <= hi
@@ -379,18 +534,26 @@ impl Font {
             if !(inside(pz, g::KEY_RANGE, key) && inside(pz, g::VEL_RANGE, vel)) {
                 continue;
             }
-            let Some(inst) = pz.link(g::INSTRUMENT).and_then(|i| self.instruments.get(i)) else { continue };
+            let Some(inst) = pz.link(g::INSTRUMENT).and_then(|i| self.instruments.get(i)) else {
+                continue;
+            };
             for iz in &inst.zones {
                 if !(inside(iz, g::KEY_RANGE, key) && inside(iz, g::VEL_RANGE, vel)) {
                     continue;
                 }
-                let Some(sample) = iz.link(g::SAMPLE_ID).filter(|&s| s < self.samples.len()) else { continue };
+                let Some(sample) = iz.link(g::SAMPLE_ID).filter(|&s| s < self.samples.len()) else {
+                    continue;
+                };
                 // Instrument level: defaults, the global zone, then the zone itself (absolute values).
                 let mut gens = default_gens();
                 for z in inst.global.iter().chain(std::iter::once(iz)) {
                     for &(op, v) in &z.gens {
                         let op = op as usize;
-                        if op < g::COUNT && op != g::KEY_RANGE && op != g::VEL_RANGE && op != g::SAMPLE_ID {
+                        if op < g::COUNT
+                            && op != g::KEY_RANGE
+                            && op != g::VEL_RANGE
+                            && op != g::SAMPLE_ID
+                        {
                             gens[op] = i32::from(v);
                         }
                     }
@@ -400,7 +563,12 @@ impl Font {
                 for z in preset.global.iter().chain(std::iter::once(pz)) {
                     for &(op, v) in &z.gens {
                         let op = op as usize;
-                        if op < g::COUNT && !instrument_only(op) && op != g::KEY_RANGE && op != g::VEL_RANGE && op != g::INSTRUMENT {
+                        if op < g::COUNT
+                            && !instrument_only(op)
+                            && op != g::KEY_RANGE
+                            && op != g::VEL_RANGE
+                            && op != g::INSTRUMENT
+                        {
                             offs[op] = i32::from(v);
                         }
                     }
@@ -461,12 +629,26 @@ pub(crate) mod tests {
     use super::*;
 
     /// A minimal font: one preset (bank 0, program `prog`) whose one instrument zone plays one sample with `igens`.
-    pub(crate) fn font_bytes(data: &[i16], rate: u32, loop_: (u32, u32), igens: &[(u16, i16)], prog: u16) -> Vec<u8> {
+    pub(crate) fn font_bytes(
+        data: &[i16],
+        rate: u32,
+        loop_: (u32, u32),
+        igens: &[(u16, i16)],
+        prog: u16,
+    ) -> Vec<u8> {
         named_font_bytes(data, rate, loop_, igens, prog, "test", "p")
     }
 
     /// [`font_bytes`] with the font's and the preset's names.
-    pub(crate) fn named_font_bytes(data: &[i16], rate: u32, loop_: (u32, u32), igens: &[(u16, i16)], prog: u16, font: &str, preset: &str) -> Vec<u8> {
+    pub(crate) fn named_font_bytes(
+        data: &[i16],
+        rate: u32,
+        loop_: (u32, u32),
+        igens: &[(u16, i16)],
+        prog: u16,
+        font: &str,
+        preset: &str,
+    ) -> Vec<u8> {
         fn ck(id: &[u8], body: &[u8]) -> Vec<u8> {
             let mut v = id.to_vec();
             v.extend((body.len() as u32).to_le_bytes());
@@ -523,12 +705,25 @@ pub(crate) mod tests {
         let modt = [0u8; 10];
         let mut inam = font.as_bytes().to_vec();
         inam.extend([0, 0]);
-        let info = list(b"INFO", [ck(b"ifil", &[2, 0, 1, 0]), ck(b"INAM", &inam)].concat());
+        let info = list(
+            b"INFO",
+            [ck(b"ifil", &[2, 0, 1, 0]), ck(b"INAM", &inam)].concat(),
+        );
         let sdta = list(b"sdta", ck(b"smpl", &smpl));
         let pdta = list(
             b"pdta",
-            [ck(b"phdr", &phdr), ck(b"pbag", &pbag), ck(b"pmod", &modt), ck(b"pgen", &pgen), ck(b"inst", &inst), ck(b"ibag", &ibag), ck(b"imod", &modt), ck(b"igen", &igen), ck(b"shdr", &shdr)]
-                .concat(),
+            [
+                ck(b"phdr", &phdr),
+                ck(b"pbag", &pbag),
+                ck(b"pmod", &modt),
+                ck(b"pgen", &pgen),
+                ck(b"inst", &inst),
+                ck(b"ibag", &ibag),
+                ck(b"imod", &modt),
+                ck(b"igen", &igen),
+                ck(b"shdr", &shdr),
+            ]
+            .concat(),
         );
         let mut body = b"sfbk".to_vec();
         body.extend(info);
@@ -539,7 +734,14 @@ pub(crate) mod tests {
 
     #[test]
     fn a_font_resolves_its_zones() {
-        let f = Font::parse(&font_bytes(&[0, 1000, 2000, 1000], 22050, (1, 3), &[(54, 1), (38, -1200), (17, 250)], 5)).unwrap();
+        let f = Font::parse(&font_bytes(
+            &[0, 1000, 2000, 1000],
+            22050,
+            (1, 3),
+            &[(54, 1), (38, -1200), (17, 250)],
+            5,
+        ))
+        .unwrap();
         assert_eq!(f.presets.len(), 1);
         assert_eq!((f.presets[0].bank, f.presets[0].program), (0, 5));
         assert_eq!(f.samples[0].rate, 22050);

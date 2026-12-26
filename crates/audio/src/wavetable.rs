@@ -109,7 +109,10 @@ fn partial(table: usize, at: f32, h: usize) -> (f32, f32) {
             (0.0, (0.25 + 1.5 * (-x * x).exp()) / n)
         }
         // The harmonic series one partial at a time, over a quiet fundamental.
-        _ => (0.0, (1.0 - (n - (1.0 + 15.0 * at)).abs()).max(0.0) + if h == 1 { 0.25 } else { 0.0 }),
+        _ => (
+            0.0,
+            (1.0 - (n - (1.0 + 15.0 * at)).abs()).max(0.0) + if h == 1 { 0.25 } else { 0.0 },
+        ),
     }
 }
 
@@ -139,7 +142,10 @@ fn inverse_fft(re: &mut [f32], im: &mut [f32]) {
             let (mut cr, mut ci) = (1.0f64, 0.0f64);
             for k in 0..span / 2 {
                 let (a, b) = (start + k, start + k + span / 2);
-                let (xr, xi) = (re[b] * cr as f32 - im[b] * ci as f32, re[b] * ci as f32 + im[b] * cr as f32);
+                let (xr, xi) = (
+                    re[b] * cr as f32 - im[b] * ci as f32,
+                    re[b] * ci as f32 + im[b] * cr as f32,
+                );
                 (re[b], im[b]) = (re[a] - xr, im[a] - xi);
                 re[a] += xr;
                 im[a] += xi;
@@ -154,7 +160,10 @@ fn build(table: usize) -> Vec<Level> {
     let mut levels: Vec<Level> = (0..LEVELS)
         .map(|k| {
             let len = (8 * (TOP >> k)).clamp(64, MAX_LEN);
-            Level { len, data: Vec::with_capacity(len * FRAMES) }
+            Level {
+                len,
+                data: Vec::with_capacity(len * FRAMES),
+            }
         })
         .collect();
     let (mut re, mut im) = (vec![0.0f32; MAX_LEN], vec![0.0f32; MAX_LEN]);
@@ -194,7 +203,9 @@ fn bank() -> &'static Vec<Vec<Level>> {
 
 /// The level index of a table whose harmonics all fit under Nyquist at `inc` (frequency / sample rate).
 fn level_for(inc: f32) -> usize {
-    (0..LEVELS).find(|k| (TOP >> k) as f32 * inc <= 0.5).unwrap_or(LEVELS - 1)
+    (0..LEVELS)
+        .find(|k| (TOP >> k) as f32 * inc <= 0.5)
+        .unwrap_or(LEVELS - 1)
 }
 
 #[inline]
@@ -282,7 +293,13 @@ impl Wavetable {
         params[P_SUSTAIN] = 0.8;
         params[P_RELEASE] = 0.25;
         params[P_LEVEL] = 0.75;
-        Self { sample_rate: sample_rate.max(8000.0), params, voices: [Voice::IDLE; MAX_VOICES], clock: 0, bend: 1.0 }
+        Self {
+            sample_rate: sample_rate.max(8000.0),
+            params,
+            voices: [Voice::IDLE; MAX_VOICES],
+            clock: 0,
+            bend: 1.0,
+        }
     }
 
     fn detune(&self) -> f32 {
@@ -290,7 +307,11 @@ impl Wavetable {
     }
 
     fn pick_voice(&self, key: u8) -> usize {
-        if let Some(i) = self.voices.iter().position(|v| v.stage != Stage::Idle && v.key == key) {
+        if let Some(i) = self
+            .voices
+            .iter()
+            .position(|v| v.stage != Stage::Idle && v.key == key)
+        {
             return i;
         }
         if let Some(i) = self.voices.iter().position(|v| v.stage == Stage::Idle) {
@@ -298,7 +319,12 @@ impl Wavetable {
         }
         // Steal the oldest released voice, else the oldest.
         let oldest = |only_released: bool| {
-            self.voices.iter().enumerate().filter(|(_, v)| !only_released || v.stage == Stage::Release).min_by_key(|(_, v)| v.age).map(|(i, _)| i)
+            self.voices
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| !only_released || v.stage == Stage::Release)
+                .min_by_key(|(_, v)| v.age)
+                .map(|(i, _)| i)
         };
         oldest(true).or_else(|| oldest(false)).unwrap_or(0)
     }
@@ -322,7 +348,8 @@ impl Instrument for Wavetable {
         let i = self.pick_voice(key);
         self.clock += 1;
         let count = unison_count(self.params[P_UNISON]);
-        let inc = (440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0) / self.sample_rate).clamp(1e-5, 0.5);
+        let inc =
+            (440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0) / self.sample_rate).clamp(1e-5, 0.5);
         let mut v = Voice::IDLE;
         v.key = key;
         v.stage = Stage::Attack;
@@ -333,7 +360,11 @@ impl Instrument for Wavetable {
         v.inc = inc;
         v.count = count;
         for u in 0..count {
-            v.offset[u] = if count > 1 { u as f32 / (count - 1) as f32 * 2.0 - 1.0 } else { 0.0 };
+            v.offset[u] = if count > 1 {
+                u as f32 / (count - 1) as f32 * 2.0 - 1.0
+            } else {
+                0.0
+            };
             v.phase[u] = (u as f32 * 0.137).fract();
         }
         v.level = level_for(inc * (1.0 + self.detune()) * MAX_BEND);
@@ -371,10 +402,16 @@ impl Instrument for Wavetable {
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], context: ProcessContext) {
-        let sr = if context.sample_rate > 0.0 { context.sample_rate } else { self.sample_rate };
+        let sr = if context.sample_rate > 0.0 {
+            context.sample_rate
+        } else {
+            self.sample_rate
+        };
         let p = self.params;
         let table = table_index(p[P_TABLE]);
-        let Some(levels) = bank().get(table) else { return };
+        let Some(levels) = bank().get(table) else {
+            return;
+        };
         let detune = self.detune();
         let spread = p[P_SPREAD];
         let amp = level_gain(p[P_LEVEL]) * 0.35 * std::f32::consts::SQRT_2;
@@ -386,7 +423,9 @@ impl Instrument for Wavetable {
         let bend = self.bend;
         let frames = left.len().min(right.len());
         for v in self.voices.iter_mut().filter(|v| v.stage != Stage::Idle) {
-            let k = level_for(v.inc * (1.0 + detune) * bend).max(0).min(LEVELS - 1);
+            let k = level_for(v.inc * (1.0 + detune) * bend)
+                .max(0)
+                .min(LEVELS - 1);
             v.level = k;
             let level = &levels[k];
             let len = level.len;
@@ -396,7 +435,8 @@ impl Instrument for Wavetable {
                 let (l, r) = pan_gains(v.note_pan + v.offset[u] * spread);
                 gains[u] = (l * norm * amp * v.gain, r * norm * amp * v.gain);
             }
-            let incs: [f32; MAX_UNISON] = std::array::from_fn(|u| (v.inc * (1.0 + v.offset[u] * detune) * bend).min(0.5));
+            let incs: [f32; MAX_UNISON] =
+                std::array::from_fn(|u| (v.inc * (1.0 + v.offset[u] * detune) * bend).min(0.5));
             for n in 0..frames {
                 match v.stage {
                     Stage::Attack => {
@@ -426,7 +466,8 @@ impl Instrument for Wavetable {
                 }
                 v.lfo = fract(v.lfo + lfo_inc);
                 let sweep = 1.0 - 4.0 * (v.lfo - 0.5).abs();
-                let scan = (p[P_POSITION] + depth * sweep * 0.5).clamp(0.0, 1.0) * (FRAMES - 1) as f32;
+                let scan =
+                    (p[P_POSITION] + depth * sweep * 0.5).clamp(0.0, 1.0) * (FRAMES - 1) as f32;
                 let frame = (scan as usize).min(FRAMES - 2);
                 let blend = scan - frame as f32;
                 let (a, b) = level.data[frame * len..(frame + 2) * len].split_at(len);
@@ -458,7 +499,12 @@ mod tests {
     use super::*;
 
     fn context() -> ProcessContext {
-        ProcessContext { sample_rate: 48_000.0, tempo_bpm: 120.0, start_beat: 0.0, playing: true }
+        ProcessContext {
+            sample_rate: 48_000.0,
+            tempo_bpm: 120.0,
+            start_beat: 0.0,
+            playing: true,
+        }
     }
 
     fn render(w: &mut Wavetable, blocks: usize) -> (Vec<f32>, Vec<f32>) {
@@ -492,7 +538,10 @@ mod tests {
             w.note_on(60, 1.0, 127.0 / 255.0);
             w.note_on(96, 1.0, 0.5);
             let (l, r) = render(&mut w, 40);
-            assert!(l.iter().chain(&r).all(|s| s.is_finite() && s.abs() < 2.0), "table {table}");
+            assert!(
+                l.iter().chain(&r).all(|s| s.is_finite() && s.abs() < 2.0),
+                "table {table}"
+            );
             assert!(rms(&l[2000..]) > 0.01, "table {table} is silent");
         }
     }

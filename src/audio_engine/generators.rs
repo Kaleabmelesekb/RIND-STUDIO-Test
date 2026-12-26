@@ -18,11 +18,11 @@ use honeydew_audio::gmsynth::{self, GmSynth};
 use honeydew_audio::instrument::{Instrument, InstrumentModule};
 use honeydew_audio::minisynth::MiniSynth;
 use honeydew_audio::soundfont::SoundFontPlayer;
-use honeydew_audio::wavetable::Wavetable;
 use honeydew_audio::stream::Rings;
 use honeydew_audio::supersaw::SuperSaw;
 use honeydew_audio::three_osc::ThreeOsc;
 use honeydew_audio::transistor_bass::TransistorBass;
+use honeydew_audio::wavetable::Wavetable;
 
 /// The instrument for `module`'s type on `channel` at `sample_rate`, playing samples from `samples`; `None` for a type
 /// without one yet. `origin` hears what it is built from besides its params ([`InstrumentModule::origin`]): the data a

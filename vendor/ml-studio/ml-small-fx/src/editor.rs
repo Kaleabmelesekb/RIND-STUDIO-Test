@@ -12,12 +12,12 @@
 // lemon-transient-processor.md; each §2 controls, §4 magnets), plugins/host-link.md
 
 use std::any::Any;
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 
 use nih_plug::prelude::*;
-use os_plugkit::vals::Vals;
 use os_plugkit::MenuDef;
+use os_plugkit::vals::Vals;
 use os_ui::kit::menu::{MenuItem, MenuStyle};
 
 use crate::params::{self, FxParams};
@@ -27,28 +27,55 @@ use crate::{Shared, Spec};
 /// Optional non-parameter instrument controls, called only on the editor thread.
 pub trait Extension: Send + Sync {
     /// Animation polling is separate from immediate mouse/keyboard/parameter updates.
-    fn animation_interval(&self) -> std::time::Duration { std::time::Duration::from_millis(30) }
-    fn take_state_edits(&self) -> Vec<String> { Vec::new() }
+    fn animation_interval(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(30)
+    }
+    fn take_state_edits(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// (Route id, source label, automatable depth parameter id).
-    fn modulation_routes(&self, _id: &str) -> Vec<(usize, &'static str, &'static str)> { Vec::new() }
+    fn modulation_routes(&self, _id: &str) -> Vec<(usize, &'static str, &'static str)> {
+        Vec::new()
+    }
     fn remove_modulation(&self, _id: &str, _route: usize, _context: Option<&Arc<dyn GuiContext>>) {}
     fn editor_closed(&self) {}
-    fn accepts_files(&self)->bool { false }
-    fn file_dropped(&self,_path:&std::path::Path) {}
+    fn accepts_files(&self) -> bool {
+        false
+    }
+    fn file_dropped(&self, _path: &std::path::Path) {}
     /// Honeydew (vendored change): the extension asked for a file to open (`file_dropped` gets it).
-    fn take_dialog(&self) -> bool { false }
+    fn take_dialog(&self) -> bool {
+        false
+    }
     /// Honeydew (vendored change): the title, the filter's name and the extensions of the dialog `take_dialog` asks for.
     fn dialog_filter(&self) -> (&'static str, &'static str, &'static [&'static str]) {
         ("Open DX7 cartridge", "DX7 cartridges", &["syx"])
     }
     /// Optional complete instrument view. Existing effect editors retain their default view.
-    fn render(&self, _canvas: &mut os_ui::Canvas, _model: &dyn view::Model,
-        _state: &ViewState, _hint: &str) -> Option<Vec<view::Hit>> { None }
-    fn wheel(&self, _x:f32, _y:f32, _notches:f32) -> bool { false }
-    fn character(&self, _character:char) -> bool { false }
-    fn dragging(&self) -> bool { false }
-    fn moved(&self, _x:f32, _y:f32) -> bool { false }
-    fn release(&self, _context:Option<&Arc<dyn GuiContext>>) -> bool { false }
+    fn render(
+        &self,
+        _canvas: &mut os_ui::Canvas,
+        _model: &dyn view::Model,
+        _state: &ViewState,
+        _hint: &str,
+    ) -> Option<Vec<view::Hit>> {
+        None
+    }
+    fn wheel(&self, _x: f32, _y: f32, _notches: f32) -> bool {
+        false
+    }
+    fn character(&self, _character: char) -> bool {
+        false
+    }
+    fn dragging(&self) -> bool {
+        false
+    }
+    fn moved(&self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn release(&self, _context: Option<&Arc<dyn GuiContext>>) -> bool {
+        false
+    }
     fn paint(&self, canvas: &mut os_ui::Canvas, model: &dyn view::Model);
     fn click(&self, x: f32, y: f32, context: Option<&Arc<dyn GuiContext>>) -> bool;
 }
@@ -89,22 +116,46 @@ impl FxEditor {
 }
 
 impl Editor for FxEditor {
-    fn spawn(&self, parent: ParentWindowHandle, context: Arc<dyn GuiContext>) -> Box<dyn Any + Send> {
+    fn spawn(
+        &self,
+        parent: ParentWindowHandle,
+        context: Arc<dyn GuiContext>,
+    ) -> Box<dyn Any + Send> {
         let scale = f32::from_bits(self.scale.load(Ordering::Relaxed));
         match parent {
             #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => {
-                Box::new(win32::open(hwnd, scale, self.spec, self.params.clone(), self.shared.clone(), context, self.hwnd.clone()))
-            }
+            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(
+                hwnd,
+                scale,
+                self.spec,
+                self.params.clone(),
+                self.shared.clone(),
+                context,
+                self.hwnd.clone(),
+            )),
             #[cfg(any(target_os = "linux", all(feature = "embed", not(target_os = "macos"))))]
-            ParentWindowHandle::X11Window(window) => {
-                Box::new(gui::open(window, scale, self.spec, self.params.clone(), self.shared.clone(), context, &self.slot))
-            }
+            ParentWindowHandle::X11Window(window) => Box::new(gui::open(
+                window,
+                scale,
+                self.spec,
+                self.params.clone(),
+                self.shared.clone(),
+                context,
+                &self.slot,
+            )),
             // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
             #[cfg(target_os = "macos")]
             ParentWindowHandle::AppKitNsView(view) => {
                 let scale = os_plugkit::gui::backing_scale(view as usize);
-                Box::new(gui::open(view as usize, scale, self.spec, self.params.clone(), self.shared.clone(), context, &self.slot))
+                Box::new(gui::open(
+                    view as usize,
+                    scale,
+                    self.spec,
+                    self.params.clone(),
+                    self.shared.clone(),
+                    context,
+                    &self.slot,
+                ))
             }
             // Elsewhere no editor opens yet.
             _ => {
@@ -219,35 +270,66 @@ pub struct Logic {
 }
 
 impl Drop for Logic {
-    fn drop(&mut self) {if let Some(extension)=&self.shared.extension {extension.editor_closed();}}
+    fn drop(&mut self) {
+        if let Some(extension) = &self.shared.extension {
+            extension.editor_closed();
+        }
+    }
 }
 impl Logic {
-    pub fn new(spec: &'static Spec, params: Arc<FxParams>, shared: Arc<Shared>, ctx: Option<Arc<dyn GuiContext>>) -> Self {
+    pub fn new(
+        spec: &'static Spec,
+        params: Arc<FxParams>,
+        shared: Arc<Shared>,
+        ctx: Option<Arc<dyn GuiContext>>,
+    ) -> Self {
         let state_edits = Arc::new(crate::state_undo::Edits::default());
         let ctx = ctx.map(|context| crate::state_undo::wrap(context, state_edits.clone()));
         let vals = Vals::new(&*params, params.live.clone(), ctx.clone());
-        Logic { state_edits, context: ctx, spec, vals, params, shared, view: ViewState::default(), hits: Vec::new(), drag: None, hint: String::new(), copied: None, hosted: false }
+        Logic {
+            state_edits,
+            context: ctx,
+            spec,
+            vals,
+            params,
+            shared,
+            view: ViewState::default(),
+            hits: Vec::new(),
+            drag: None,
+            hint: String::new(),
+            copied: None,
+            hosted: false,
+        }
     }
 
     fn take_state_edits(&self) -> Vec<String> {
         let mut edits = self.state_edits.take();
-        if let Some(extension) = &self.shared.extension { edits.extend(extension.take_state_edits()); }
+        if let Some(extension) = &self.shared.extension {
+            edits.extend(extension.take_state_edits());
+        }
         edits
     }
     pub fn dragging(&self) -> bool {
-        self.drag.is_some() || self.shared.extension.as_ref().is_some_and(|e|e.dragging())
+        self.drag.is_some() || self.shared.extension.as_ref().is_some_and(|e| e.dragging())
     }
 
     fn hit(&self, x: f32, y: f32) -> Option<(Target, os_ui::Rect)> {
-        self.hits.iter().rev().find(|h| h.r.contains(x, y)).map(|h| (h.t.clone(), h.r))
+        self.hits
+            .iter()
+            .rev()
+            .find(|h| h.r.contains(x, y))
+            .map(|h| (h.t.clone(), h.r))
     }
 
     fn hint_for(&self, t: Option<&Target>) -> String {
-        t.map(|t| view::hint(self.spec, t, &self.vals)).unwrap_or_default()
+        t.map(|t| view::hint(self.spec, t, &self.vals))
+            .unwrap_or_default()
     }
 
     fn range(&self, id: &str) -> (i32, i32) {
-        self.spec.index(id).map_or((0, 1), |k| self.spec.settings[k].range)
+        self.spec
+            .index(id)
+            .map_or((0, 1), |k| self.spec.settings[k].range)
     }
 
     fn edit(&mut self, id: &str, norm: f32) {
@@ -256,7 +338,9 @@ impl Logic {
 
     /// A drag position `v` (normalised) moved onto its magnet, if it has one (spec §4).
     fn snapped(&self, id: &str, v: f32) -> f32 {
-        let Some(k) = self.spec.index(id) else { return v };
+        let Some(k) = self.spec.index(id) else {
+            return v;
+        };
         let (lo, hi) = self.range(id);
         let plain = lo as f32 + v * (hi - lo) as f32;
         match params::snap(self.spec, k, plain) {
@@ -272,17 +356,29 @@ impl Logic {
 
     fn begin_drag(&mut self, id: &str, px: f32, t: Target) -> Vec<Act> {
         self.vals.begin(id);
-        self.drag = Some(Drag { id: id.into(), v: self.vals.norm(id), px });
+        self.drag = Some(Drag {
+            id: id.into(),
+            v: self.vals.norm(id),
+            px,
+        });
         self.view.pressed = Some(t);
         vec![Act::Repaint, Act::Lock]
     }
 
     pub fn down(&mut self, x: f32, y: f32, btn: Btn, m: Mods, _dbl: bool) -> Vec<Act> {
         self.view.mouse = Some((x, y));
-        if btn == Btn::Left && self.shared.extension.as_ref().is_some_and(|e| e.click(x, y, self.context.as_ref())) {
+        if btn == Btn::Left
+            && self
+                .shared
+                .extension
+                .as_ref()
+                .is_some_and(|e| e.click(x, y, self.context.as_ref()))
+        {
             return vec![Act::Repaint];
         }
-        let Some((t, _)) = self.hit(x, y) else { return vec![] };
+        let Some((t, _)) = self.hit(x, y) else {
+            return vec![];
+        };
         let id = t.id().to_string();
         let mut acts = vec![Act::Repaint];
         match (&t, btn) {
@@ -304,7 +400,9 @@ impl Logic {
 
     /// Mouse movement during a locked drag (logical px since the last event).
     pub fn delta(&mut self, _dx: f32, dy: f32, m: Mods) -> Vec<Act> {
-        let Some(Drag { id, v, px }) = self.drag.clone() else { return vec![] };
+        let Some(Drag { id, v, px }) = self.drag.clone() else {
+            return vec![];
+        };
         let f = if m.ctrl { FINE } else { 1.0 };
         let v = (v - dy * f / px).clamp(0.0, 1.0);
         // The drag keeps its own position; the setting lands on a magnet (Shift drags freely).
@@ -317,8 +415,17 @@ impl Logic {
     }
 
     pub fn up(&mut self, _btn: Btn) -> Vec<Act> {
-        if self.shared.extension.as_ref().is_some_and(|e|e.release(self.context.as_ref())) {return vec![Act::Repaint];}
-        let Some(d) = self.drag.take() else { return vec![] };
+        if self
+            .shared
+            .extension
+            .as_ref()
+            .is_some_and(|e| e.release(self.context.as_ref()))
+        {
+            return vec![Act::Repaint];
+        }
+        let Some(d) = self.drag.take() else {
+            return vec![];
+        };
         self.vals.end(&d.id);
         self.view.pressed = None;
         vec![Act::Repaint]
@@ -326,7 +433,14 @@ impl Logic {
 
     pub fn moved(&mut self, x: f32, y: f32, _m: Mods) -> Vec<Act> {
         self.view.mouse = Some((x, y));
-        if self.shared.extension.as_ref().is_some_and(|e|e.moved(x,y)) {return vec![Act::Repaint];}
+        if self
+            .shared
+            .extension
+            .as_ref()
+            .is_some_and(|e| e.moved(x, y))
+        {
+            return vec![Act::Repaint];
+        }
         if self.drag.is_none() {
             let t = self.hit(x, y).map(|h| h.0);
             self.hint = self.hint_for(t.as_ref());
@@ -342,16 +456,31 @@ impl Logic {
 
     /// Wheel: one step per notch (1/128 of the range for the settings with many steps).
     pub fn wheel(&mut self, x: f32, y: f32, notches: f32, m: Mods) -> Vec<Act> {
-        if self.drag.is_none() && self.shared.extension.as_ref().is_some_and(|e|e.wheel(x,y,notches)) {return vec![Act::Repaint];}
-        let Some((t, _)) = self.hit(x, y).filter(|(t, _)| *t != Target::Logo) else { return vec![] };
+        if self.drag.is_none()
+            && self
+                .shared
+                .extension
+                .as_ref()
+                .is_some_and(|e| e.wheel(x, y, notches))
+        {
+            return vec![Act::Repaint];
+        }
+        let Some((t, _)) = self.hit(x, y).filter(|(t, _)| *t != Target::Logo) else {
+            return vec![];
+        };
         let id = t.id().to_string();
         let (lo, hi) = self.range(&id);
         let steps = (hi - lo) as f32;
-        let step = if steps > WHEEL_STEPS { (steps / WHEEL_STEPS).round() } else { 1.0 };
+        let step = if steps > WHEEL_STEPS {
+            (steps / WHEEL_STEPS).round()
+        } else {
+            1.0
+        };
         let cur = self.vals.plain(&id);
         let mut plain = (cur + notches.signum() * step).clamp(lo as f32, hi as f32);
         if let (Some(k), false) = (self.spec.index(&id), m.shift) {
-            plain = params::snap_step(self.spec, k, cur.round() as i32, plain.round() as i32) as f32;
+            plain =
+                params::snap_step(self.spec, k, cur.round() as i32, plain.round() as i32) as f32;
         }
         self.vals.edit_plain(&id, plain);
         self.hint = self.hint_for(Some(&t));
@@ -366,26 +495,46 @@ impl Logic {
                 m.add(MenuItem::item("Reset"), Cmd::Reset(id.clone()));
                 m.sep(Cmd::None);
                 m.add(MenuItem::item("Copy value"), Cmd::CopyValue(id.clone()));
-                m.add(MenuItem::item("Paste value").enabled(self.copied.is_some()), Cmd::PasteValue(id.clone()));
+                m.add(
+                    MenuItem::item("Paste value").enabled(self.copied.is_some()),
+                    Cmd::PasteValue(id.clone()),
+                );
                 m.add(MenuItem::item("Type in value..."), Cmd::TypeIn(id.clone()));
                 // Automation belongs to the host: offered when Lemon Studio hosts the editor (host link).
                 m.sep(Cmd::None);
-                m.add(MenuItem::item("Create automation clip").enabled(self.hosted), Cmd::Automate(id.clone()));
+                m.add(
+                    MenuItem::item("Create automation clip").enabled(self.hosted),
+                    Cmd::Automate(id.clone()),
+                );
                 if let Some(extension) = &self.shared.extension {
                     for (route, source, depth) in extension.modulation_routes(id) {
                         m.sep(Cmd::None);
-                        m.add(MenuItem::item(&format!("Remove {source} modulation")), Cmd::RemoveModulation(id.clone(), route));
-                        m.add(MenuItem::item(&format!("Automate {source} depth")).enabled(self.hosted), Cmd::Automate(depth.into()));
+                        m.add(
+                            MenuItem::item(&format!("Remove {source} modulation")),
+                            Cmd::RemoveModulation(id.clone(), route),
+                        );
+                        m.add(
+                            MenuItem::item(&format!("Automate {source} depth"))
+                                .enabled(self.hosted),
+                            Cmd::Automate(depth.into()),
+                        );
                     }
                 }
                 m.sep(Cmd::None);
-                m.add(MenuItem::item(&format!("About {}...", self.spec.name)), Cmd::About);
+                m.add(
+                    MenuItem::item(&format!("About {}...", self.spec.name)),
+                    Cmd::About,
+                );
                 m
             }
             MenuReq::About => {
                 let mut m = MenuDef::new(MenuStyle::Context);
                 m.head(self.spec.name, Cmd::None);
-                m.add(MenuItem::item(&format!("Version {}", env!("CARGO_PKG_VERSION"))).enabled(false), Cmd::None);
+                m.add(
+                    MenuItem::item(&format!("Version {}", env!("CARGO_PKG_VERSION")))
+                        .enabled(false),
+                    Cmd::None,
+                );
                 m.add(MenuItem::item(self.spec.about).enabled(false), Cmd::None);
                 m
             }
@@ -403,7 +552,14 @@ impl Logic {
                 }
             }
             Cmd::TypeIn(id) => return vec![Act::TypeIn(id, x, y)],
-            Cmd::Automate(id) => return self.spec.index(&id).map(Act::Automate).into_iter().collect(),
+            Cmd::Automate(id) => {
+                return self
+                    .spec
+                    .index(&id)
+                    .map(Act::Automate)
+                    .into_iter()
+                    .collect();
+            }
             Cmd::RemoveModulation(id, route) => {
                 if let Some(extension) = &self.shared.extension {
                     extension.remove_modulation(&id, route, self.context.as_ref());
@@ -428,8 +584,17 @@ impl Logic {
 
     /// Paints the editor; `hint` is drawn when the host does not show it.
     pub fn paint(&mut self, c: &mut os_ui::Canvas, palette: &os_theme::Palette) {
-        let hint = if self.hosted { String::new() } else { self.hint.clone() };
-        if let Some(hits) = self.shared.extension.as_ref().and_then(|e| e.render(c, &self.vals, &self.view, &hint)) {
+        let hint = if self.hosted {
+            String::new()
+        } else {
+            self.hint.clone()
+        };
+        if let Some(hits) = self
+            .shared
+            .extension
+            .as_ref()
+            .and_then(|e| e.render(c, &self.vals, &self.view, &hint))
+        {
             self.hits = hits;
             return;
         }
@@ -446,8 +611,8 @@ impl Logic {
 #[cfg(windows)]
 mod win32 {
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicIsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicIsize, Ordering};
 
     use nih_plug::prelude::GuiContext;
     use os_plugkit::win::{self as pw, CursorLock};
@@ -457,7 +622,9 @@ mod win32 {
     use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     use super::{Act, Btn, Logic, Mods};
@@ -556,8 +723,8 @@ mod win32 {
                 GetModuleHandleW(std::ptr::null()),
                 Box::into_raw(win) as *const c_void,
             );
-            if shared.extension.as_ref().is_some_and(|e|e.accepts_files()){
-                windows_sys::Win32::UI::Shell::DragAcceptFiles(hwnd,1);
+            if shared.extension.as_ref().is_some_and(|e| e.accepts_files()) {
+                windows_sys::Win32::UI::Shell::DragAcceptFiles(hwnd, 1);
             }
             slot.store(hwnd as isize, Ordering::Release);
             // About 33 checks a second (edits the host confirms, the hint).
@@ -568,7 +735,11 @@ mod win32 {
 
     unsafe fn state(hwnd: HWND) -> Option<&'static mut Win> {
         let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
-        if p.is_null() { None } else { Some(unsafe { &mut *p }) }
+        if p.is_null() {
+            None
+        } else {
+            Some(unsafe { &mut *p })
+        }
     }
 
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -589,7 +760,9 @@ mod win32 {
                 }
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
-            let Some(w) = state(hwnd) else { return DefWindowProcW(hwnd, msg, wp, lp) };
+            let Some(w) = state(hwnd) else {
+                return DefWindowProcW(hwnd, msg, wp, lp);
+            };
             if msg == os_hostlink::message() {
                 return w.host_link(wp, lp);
             }
@@ -605,25 +778,38 @@ mod win32 {
                 }
                 WM_DROPFILES => {
                     use std::os::windows::ffi::OsStringExt;
-                    use windows_sys::Win32::UI::Shell::{DragFinish,DragQueryFileW};
-                    let handle=wp as *mut core::ffi::c_void;
-                    let length=DragQueryFileW(handle,0,std::ptr::null_mut(),0);
-                    let mut buffer=vec![0u16;length as usize+1];
-                    let read=DragQueryFileW(handle,0,buffer.as_mut_ptr(),buffer.len() as u32);
+                    use windows_sys::Win32::UI::Shell::{DragFinish, DragQueryFileW};
+                    let handle = wp as *mut core::ffi::c_void;
+                    let length = DragQueryFileW(handle, 0, std::ptr::null_mut(), 0);
+                    let mut buffer = vec![0u16; length as usize + 1];
+                    let read = DragQueryFileW(handle, 0, buffer.as_mut_ptr(), buffer.len() as u32);
                     DragFinish(handle);
-                    if read>0 {if let Some(extension)=&w.logic.shared.extension{
-                        let path=std::path::PathBuf::from(std::ffi::OsString::from_wide(&buffer[..read as usize]));
-                        extension.file_dropped(&path);
-                    }}
-                    w.run(vec![Act::Repaint]);0
+                    if read > 0 {
+                        if let Some(extension) = &w.logic.shared.extension {
+                            let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(
+                                &buffer[..read as usize],
+                            ));
+                            extension.file_dropped(&path);
+                        }
+                    }
+                    w.run(vec![Act::Repaint]);
+                    0
                 }
                 WM_CHAR => {
-                    if char::from_u32(wp as u32).is_some_and(|ch|w.logic.shared.extension.as_ref().is_some_and(|e|e.character(ch))) {
-                        w.run(vec![Act::Repaint]); return 0;
+                    if char::from_u32(wp as u32).is_some_and(|ch| {
+                        w.logic
+                            .shared
+                            .extension
+                            .as_ref()
+                            .is_some_and(|e| e.character(ch))
+                    }) {
+                        w.run(vec![Act::Repaint]);
+                        return 0;
                     }
-                    DefWindowProcW(hwnd,msg,wp,lp)
+                    DefWindowProcW(hwnd, msg, wp, lp)
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN => {
+                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK
+                | WM_MBUTTONDOWN => {
                     SetFocus(hwnd);
                     let (x, y) = w.mouse(lp);
                     let btn = match msg {
@@ -640,13 +826,20 @@ mod win32 {
                 }
                 WM_MOUSEMOVE => {
                     if !w.tracking {
-                        let mut tme = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
+                        let mut tme = TRACKMOUSEEVENT {
+                            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                            dwFlags: TME_LEAVE,
+                            hwndTrack: hwnd,
+                            dwHoverTime: 0,
+                        };
                         TrackMouseEvent(&mut tme);
                         w.tracking = true;
                     }
                     if let Some((dx, dy)) = w.lock.delta() {
                         if dx != 0 || dy != 0 {
-                            let acts = w.logic.delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
+                            let acts =
+                                w.logic
+                                    .delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
                             w.run(acts);
                         }
                         return 0;
@@ -685,7 +878,10 @@ mod win32 {
                     let mut r: RECT = std::mem::zeroed();
                     GetWindowRect(hwnd, &mut r);
                     let (sx, sy) = pw::xy(lp);
-                    let (x, y) = ((sx - r.left) as f32 / w.scale, (sy - r.top) as f32 / w.scale);
+                    let (x, y) = (
+                        (sx - r.left) as f32 / w.scale,
+                        (sy - r.top) as f32 / w.scale,
+                    );
                     let notches = ((wp >> 16) & 0xffff) as u16 as i16 as f32 / 120.0;
                     let acts = w.logic.wheel(x, y, notches, mods());
                     w.run(acts);
@@ -720,7 +916,9 @@ mod win32 {
         fn poll(&mut self, changed: bool) {
             self.send_edits();
             let expired = self.logic.vals.expire();
-            if changed || expired || std::time::Instant::now() >= self.next_animation { self.invalidate(); }
+            if changed || expired || std::time::Instant::now() >= self.next_animation {
+                self.invalidate();
+            }
             if self.logic.hint != self.last_hint {
                 self.last_hint = self.logic.hint.clone();
                 if self.logic.hosted {
@@ -731,7 +929,9 @@ mod win32 {
 
         fn send_edits(&mut self) {
             for edit in self.logic.take_state_edits() {
-                if self.logic.hosted { os_hostlink::send_state_edit(self.hwnd as isize, edit); }
+                if self.logic.hosted {
+                    os_hostlink::send_state_edit(self.hwnd as isize, edit);
+                }
             }
         }
         fn run(&mut self, acts: Vec<Act>) {
@@ -743,7 +943,9 @@ mod win32 {
                     Act::Menu(req, x, y) => {
                         let def = self.logic.menu(&req);
                         let (sx, sy) = self.screen(x, y);
-                        if let Some(cmd) = pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale) {
+                        if let Some(cmd) =
+                            pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale)
+                        {
                             let acts = self.logic.pick(&req, cmd, x, y);
                             self.run(acts);
                         }
@@ -758,7 +960,11 @@ mod win32 {
                         repaint = true;
                     }
                     Act::Automate(i) => {
-                        os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Automate, i as isize);
+                        os_hostlink::to_host(
+                            self.hwnd as isize,
+                            os_hostlink::Cmd::Automate,
+                            i as isize,
+                        );
                     }
                 }
             }
@@ -771,7 +977,9 @@ mod win32 {
         /// Answers the host (spec `plugins/host-link.md`): one page, the hint line. Unknown commands return 0.
         unsafe fn host_link(&mut self, wp: WPARAM, lp: LPARAM) -> LRESULT {
             use os_hostlink::{Cmd, PageIcon};
-            let Some(cmd) = Cmd::from_usize(wp) else { return 0 };
+            let Some(cmd) = Cmd::from_usize(wp) else {
+                return 0;
+            };
             match cmd {
                 Cmd::Hello => {
                     self.logic.hosted = true;
@@ -781,7 +989,9 @@ mod win32 {
                 Cmd::PageCount => 1,
                 Cmd::PageIcon => PageIcon::Plugin as LRESULT,
                 Cmd::GetPage | Cmd::SetPage => 0,
-                Cmd::Metrics => os_hostlink::pack_size(self.logic.spec.size.0, self.logic.spec.size.1),
+                Cmd::Metrics => {
+                    os_hostlink::pack_size(self.logic.spec.size.0, self.logic.spec.size.1)
+                }
                 Cmd::Hint => {
                     if lp != 0 {
                         // SAFETY: the host passes a `HintBuf` of its own process (spec: host-link.md).
@@ -789,7 +999,15 @@ mod win32 {
                     }
                     1
                 }
-                Cmd::StateEdit | Cmd::SampleFit | Cmd::BrowseSample | Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize => 0,
+                Cmd::StateEdit
+                | Cmd::SampleFit
+                | Cmd::BrowseSample
+                | Cmd::Changed
+                | Cmd::Note
+                | Cmd::Automate
+                | Cmd::Audio
+                | Cmd::Resizable
+                | Cmd::SetSize => 0,
             }
         }
 
@@ -801,8 +1019,16 @@ mod win32 {
                 self.logic.paint(&mut self.canvas, &self.palette);
                 self.buf.resize((self.size.0 * self.size.1) as usize, 0);
                 self.canvas.copy_to_xrgb(&mut self.buf);
-                let interval = self.logic.shared.extension.as_ref().map_or(std::time::Duration::from_millis(30), |e| e.animation_interval());
-                self.next_animation = std::time::Instant::now() + interval.max(started.elapsed().saturating_mul(3));
+                let interval = self
+                    .logic
+                    .shared
+                    .extension
+                    .as_ref()
+                    .map_or(std::time::Duration::from_millis(30), |e| {
+                        e.animation_interval()
+                    });
+                self.next_animation =
+                    std::time::Instant::now() + interval.max(started.elapsed().saturating_mul(3));
             }
             pw::blit(hdc, &self.buf, self.size.0, self.size.1);
             pw::end_paint(self.hwnd, &ps);
@@ -812,8 +1038,8 @@ mod win32 {
 
 #[cfg(any(target_os = "linux", target_os = "macos", feature = "embed"))]
 mod gui {
-    use std::sync::atomic::Ordering;
     use std::sync::Arc;
+    use std::sync::atomic::Ordering;
 
     use nih_plug::prelude::GuiContext;
     use os_hostlink::{Cmd, PageIcon, Peer};
@@ -867,16 +1093,37 @@ mod gui {
         slot: &px::Slot,
     ) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
-        let size = ((spec.size.0 as f32 * scale).round() as u32, (spec.size.1 as f32 * scale).round() as u32);
+        let size = (
+            (spec.size.0 as f32 * scale).round() as u32,
+            (spec.size.1 as f32 * scale).round() as u32,
+        );
         let sh = shared.clone();
         // One page; joined, the editor keeps its size (it has no strip row of its own).
         let wake = slot.clone();
-        let link = Peer::register(parent as u64, vec![PageIcon::Plugin], spec.size, move || px::notify(&wake));
+        let link = Peer::register(
+            parent as u64,
+            vec![PageIcon::Plugin],
+            spec.size,
+            move || px::notify(&wake),
+        );
         let peer = link.clone();
         let thread = px::spawn(parent, size, slot, move |win| {
-            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else { return };
+            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else {
+                return;
+            };
             let logic = Logic::new(spec, params, shared, Some(ctx));
-            let ed = Ed { win, canvas, buf: Vec::new(), scale, size, logic, palette: os_plugkit::palette(), last_hint: String::new(), dirty: true, link: peer };
+            let ed = Ed {
+                win,
+                canvas,
+                buf: Vec::new(),
+                scale,
+                size,
+                logic,
+                palette: os_plugkit::palette(),
+                last_hint: String::new(),
+                dirty: true,
+                link: peer,
+            };
             ed.run();
         });
         if thread.is_none() {
@@ -902,18 +1149,30 @@ mod gui {
                     Input::Tick => self.poll(),
                     Input::Down { x, y, btn: b, dbl } => {
                         let (x, y) = (x / self.scale, y / self.scale);
-                        let acts = self.logic.down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
+                        let acts =
+                            self.logic
+                                .down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
                         self.act(acts);
-                        if self.logic.shared.extension.as_ref().is_some_and(|e| e.take_dialog()) {
+                        if self
+                            .logic
+                            .shared
+                            .extension
+                            .as_ref()
+                            .is_some_and(|e| e.take_dialog())
+                        {
                             self.open_file();
                         }
                     }
                     Input::Move { x, y } => {
-                        let acts = self.logic.moved(x / self.scale, y / self.scale, self.mods());
+                        let acts = self
+                            .logic
+                            .moved(x / self.scale, y / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Delta { dx, dy } => {
-                        let acts = self.logic.delta(dx / self.scale, dy / self.scale, self.mods());
+                        let acts = self
+                            .logic
+                            .delta(dx / self.scale, dy / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Up { .. } => {
@@ -928,7 +1187,9 @@ mod gui {
                         }
                     }
                     Input::Wheel { x, y, notches } => {
-                        let acts = self.logic.wheel(x / self.scale, y / self.scale, notches, self.mods());
+                        let acts =
+                            self.logic
+                                .wheel(x / self.scale, y / self.scale, notches, self.mods());
                         self.act(acts);
                     }
                     Input::Key { .. } | Input::Drop { .. } => {}
@@ -948,7 +1209,12 @@ mod gui {
             }
             let (title, filter, exts) = (self.logic.shared.extension.as_ref())
                 .map_or(("Open", "Files", &[][..]), |e| e.dialog_filter());
-            let path = self.win.dialog(move || rfd::FileDialog::new().set_title(title).add_filter(filter, exts).pick_file());
+            let path = self.win.dialog(move || {
+                rfd::FileDialog::new()
+                    .set_title(title)
+                    .add_filter(filter, exts)
+                    .pick_file()
+            });
             if let (Some(Some(path)), Some(e)) = (path, self.logic.shared.extension.as_ref()) {
                 e.file_dropped(&path);
             }
@@ -961,7 +1227,8 @@ mod gui {
         }
 
         fn screen(&self, x: f32, y: f32) -> (i32, i32) {
-            self.win.to_root((x * self.scale) as i32, (y * self.scale) as i32)
+            self.win
+                .to_root((x * self.scale) as i32, (y * self.scale) as i32)
         }
 
         /// Timer / parameter change: expire confirmed overlay values and repaint.
@@ -1008,7 +1275,6 @@ mod gui {
             }
             // Honeydew keeps no undo history of a plugin's state edits: the edits are taken and dropped.
             drop(self.logic.take_state_edits());
-
         }
 
         fn paint(&mut self) {

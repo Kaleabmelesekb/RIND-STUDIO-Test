@@ -91,14 +91,24 @@ pub struct Paint {
 
 impl Paint {
     pub const fn new(object: i32, color: i32, hue: i32, light: i32, sat: i32) -> Self {
-        Paint { object, color, hue, light, sat }
+        Paint {
+            object,
+            color,
+            hue,
+            light,
+            sat,
+        }
     }
 
     /// The colour as (r, g, b) in 0 .. 1, not premultiplied: hue 0 is blue and the wheel runs through green (80),
     /// yellow (128) and red (170) back to blue.
     pub fn rgb(&self) -> [f32; 3] {
         let h = (240.0 - self.hue as f32 * 360.0 / 256.0).rem_euclid(360.0);
-        hls(h, (self.light as f32 / 256.0).clamp(0.0, 1.0), (self.sat as f32 / 256.0).clamp(0.0, 1.0))
+        hls(
+            h,
+            (self.light as f32 / 256.0).clamp(0.0, 1.0),
+            (self.sat as f32 / 256.0).clamp(0.0, 1.0),
+        )
     }
 
     /// The opacity a target is drawn with (0 .. 1): its object opacity times its colour opacity.
@@ -109,7 +119,11 @@ impl Paint {
     /// The colour word the state keeps after the five settings: 0xAARRGGBB, premultiplied. The gradient colours
     /// (`is_gradient`) fold their object opacity into the alpha; the other targets keep only the colour opacity.
     pub fn word(&self, gradient: bool) -> u32 {
-        let a = if gradient { self.object.clamp(0, 256) * self.color.clamp(0, 256) / 256 } else { self.color.clamp(0, 256) };
+        let a = if gradient {
+            self.object.clamp(0, 256) * self.color.clamp(0, 256) / 256
+        } else {
+            self.color.clamp(0, 256)
+        };
         let a = (a - 1).clamp(0, 255) as u32;
         let [r, g, b] = self.rgb();
         let q = |c: f32| ((c * 255.0).round() as u32 * a / 255).min(255);
@@ -144,7 +158,12 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [Mode; 4] = [Mode::Oscilloscope, Mode::Spectrum, Mode::Meter, Mode::Vectorscope];
+    pub const ALL: [Mode; 4] = [
+        Mode::Oscilloscope,
+        Mode::Spectrum,
+        Mode::Meter,
+        Mode::Vectorscope,
+    ];
     pub fn from_i32(v: i32) -> Mode {
         Mode::ALL[v.clamp(0, 3) as usize]
     }
@@ -154,7 +173,14 @@ impl Mode {
 }
 
 /// The meter's ballistics, by their stored value.
-pub const METER_MODES: [(i32, &str); 6] = [(0, "Peak"), (1, "PPM"), (2, "RMS"), (3, "Vu"), (4, "Leq(A)"), (5, "ITU-R BS.1770")];
+pub const METER_MODES: [(i32, &str); 6] = [
+    (0, "Peak"),
+    (1, "PPM"),
+    (2, "RMS"),
+    (3, "Vu"),
+    (4, "Leq(A)"),
+    (5, "ITU-R BS.1770"),
+];
 /// The vectorscope's drawing, by its stored value.
 pub const VECTOR_MODES: [&str; 4] = ["String", "Spaghetti", "Tube", "Glowstick"];
 
@@ -330,7 +356,10 @@ impl State {
 
     /// A new Lemon Drop: the original's fresh instance, titled with Lemon Drop's name.
     pub fn lemon_default() -> State {
-        State { title: crate::NAME.as_bytes().to_vec(), ..State::new_default() }
+        State {
+            title: crate::NAME.as_bytes().to_vec(),
+            ..State::new_default()
+        }
     }
 
     /// Reads a version 9 state; None for any other version or a short one.
@@ -430,13 +459,33 @@ impl State {
         ] {
             i(&mut o, v);
         }
-        flags(&mut o, [self.pinch, self.interpolate, self.visible, self.on_desktop]);
-        o.extend_from_slice(&[self.spare, u8::from(self.keep_in_front), self.meter_mode.clamp(0, 255) as u8, u8::from(self.auto_mode)]);
-        for v in [self.corners, self.separation, self.vector_length, self.vector_thickness, self.vector_mode] {
+        flags(
+            &mut o,
+            [self.pinch, self.interpolate, self.visible, self.on_desktop],
+        );
+        o.extend_from_slice(&[
+            self.spare,
+            u8::from(self.keep_in_front),
+            self.meter_mode.clamp(0, 255) as u8,
+            u8::from(self.auto_mode),
+        ]);
+        for v in [
+            self.corners,
+            self.separation,
+            self.vector_length,
+            self.vector_thickness,
+            self.vector_mode,
+        ] {
             i(&mut o, v);
         }
-        flags(&mut o, [self.additive, self.natural, self.glow, self.enhanced]);
-        flags(&mut o, [self.mini, self.background, self.solid, self.desktop_flag]);
+        flags(
+            &mut o,
+            [self.additive, self.natural, self.glow, self.enhanced],
+        );
+        flags(
+            &mut o,
+            [self.mini, self.background, self.solid, self.desktop_flag],
+        );
         for v in self.window.iter().chain(&self.mini_window) {
             i(&mut o, *v);
         }
@@ -459,7 +508,10 @@ impl State {
 
     /// The meter's stored mode as its menu index.
     pub fn meter_mode_index(&self) -> usize {
-        METER_MODES.iter().position(|m| m.0 == self.meter_mode).unwrap_or(0)
+        METER_MODES
+            .iter()
+            .position(|m| m.0 == self.meter_mode)
+            .unwrap_or(0)
     }
 }
 
@@ -511,7 +563,9 @@ mod tests {
 
     fn unhex(s: &str) -> Vec<u8> {
         let s: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-        (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect()
+        (0..s.len() / 2)
+            .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+            .collect()
     }
 
     #[test]
@@ -529,8 +583,14 @@ mod tests {
         for (k, p) in DEFAULT_PAINTS.iter().enumerate() {
             let want = State::from_bytes(&unhex(FRESH)).unwrap().words[k];
             let got = p.word(is_gradient(k));
-            let close = |a: u32, b: u32| (0..4).all(|s| ((a >> (8 * s)) & 255).abs_diff((b >> (8 * s)) & 255) <= 1);
-            assert!(close(got, want), "{k} {}: {got:08x} {want:08x}", TARGET_NAMES[k]);
+            let close = |a: u32, b: u32| {
+                (0..4).all(|s| ((a >> (8 * s)) & 255).abs_diff((b >> (8 * s)) & 255) <= 1)
+            };
+            assert!(
+                close(got, want),
+                "{k} {}: {got:08x} {want:08x}",
+                TARGET_NAMES[k]
+            );
         }
     }
 

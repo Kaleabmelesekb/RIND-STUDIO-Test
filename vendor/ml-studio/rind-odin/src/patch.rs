@@ -76,7 +76,9 @@ impl Reader<'_> {
             2 => Var::Num(1.0),
             3 => Var::Num(0.0),
             4 if data.len() == 8 => Var::Num(f64::from_le_bytes(data.try_into().ok()?)),
-            5 => Var::Text(String::from_utf8_lossy(data.strip_suffix(&[0]).unwrap_or(data)).into_owned()),
+            5 => Var::Text(
+                String::from_utf8_lossy(data.strip_suffix(&[0]).unwrap_or(data)).into_owned(),
+            ),
             6 if data.len() == 8 => Var::Num(i64::from_le_bytes(data.try_into().ok()?) as f64),
             _ => Var::None,
         })
@@ -112,7 +114,11 @@ fn tree(r: &mut Reader, depth: u32) -> Option<Tree> {
     for _ in 0..n {
         children.push(tree(r, depth + 1)?);
     }
-    Some(Tree { name, props, children })
+    Some(Tree {
+        name,
+        props,
+        children,
+    })
 }
 
 /// The engine's value of setting `k` for the setting's own value `v`.
@@ -121,11 +127,17 @@ pub fn real(k: usize, v: i32) -> f64 {
     match i.kind {
         Kind::Float => {
             let n = (f64::from(v) / 1000.).clamp(0., 1.);
-            let n = if i.skew != 1. && n > 0. { n.powf(1. / f64::from(i.skew)) } else { n };
+            let n = if i.skew != 1. && n > 0. {
+                n.powf(1. / f64::from(i.skew))
+            } else {
+                n
+            };
             f64::from(i.lo) + (f64::from(i.hi) - f64::from(i.lo)) * n
         }
         Kind::Int | Kind::Prop => f64::from(v),
-        Kind::Pick => PICK[usize::from(i.table)].get(v.max(0) as usize).map_or(0., |t| f64::from(t.0)),
+        Kind::Pick => PICK[usize::from(i.table)]
+            .get(v.max(0) as usize)
+            .map_or(0., |t| f64::from(t.0)),
         Kind::Amount => f64::from(v) / 1000.,
     }
 }
@@ -137,7 +149,11 @@ pub fn setting_of(k: usize, x: f64) -> i32 {
     let v = match i.kind {
         Kind::Float => {
             let n = ((x - f64::from(i.lo)) / (f64::from(i.hi) - f64::from(i.lo))).clamp(0., 1.);
-            let n = if i.skew != 1. && n > 0. { n.powf(f64::from(i.skew)) } else { n };
+            let n = if i.skew != 1. && n > 0. {
+                n.powf(f64::from(i.skew))
+            } else {
+                n
+            };
             (n * 1000.).round() as i32
         }
         Kind::Int | Kind::Prop => x.round() as i32,
@@ -201,7 +217,11 @@ pub fn parse(data: &[u8]) -> Result<Patch, &'static str> {
     let values = (0..COUNT)
         .map(|k| {
             let i = &INFO[k];
-            let x = if i.tree.is_empty() { params.get(i.key).copied() } else { props.get(&(i.tree, i.key)).copied() };
+            let x = if i.tree.is_empty() {
+                params.get(i.key).copied()
+            } else {
+                props.get(&(i.tree, i.key)).copied()
+            };
             x.map_or(SETTINGS[k].start, |x| setting_of(k, x))
         })
         .collect();
@@ -221,7 +241,12 @@ mod tests {
             assert_eq!(patch.values.len(), COUNT);
             for (k, &v) in patch.values.iter().enumerate() {
                 let (lo, hi) = SETTINGS[k].range;
-                assert!((lo..=hi).contains(&v), "{} setting {}", p.name, SETTINGS[k].id);
+                assert!(
+                    (lo..=hi).contains(&v),
+                    "{} setting {}",
+                    p.name,
+                    SETTINGS[k].id
+                );
             }
         }
     }

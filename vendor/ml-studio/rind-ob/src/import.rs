@@ -21,10 +21,17 @@ struct Tag {
 }
 impl Tag {
     fn get(&self, key: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
     }
     fn number(&self, key: &str) -> Option<f32> {
-        self.get(key)?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+        self.get(key)?
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite())
     }
 }
 
@@ -32,7 +39,11 @@ fn unescape(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
     }
-    s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    s.replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 /// The start tags of an XML text, in order (comments, declarations and end tags left out).
@@ -58,7 +69,10 @@ fn tags(xml: &str) -> Vec<Tag> {
         while i < b.len() && !b[i].is_ascii_whitespace() && b[i] != b'/' && b[i] != b'>' {
             i += 1;
         }
-        let mut tag = Tag { name: xml[start..i].to_string(), attrs: Vec::new() };
+        let mut tag = Tag {
+            name: xml[start..i].to_string(),
+            attrs: Vec::new(),
+        };
         loop {
             while i < b.len() && (b[i].is_ascii_whitespace() || b[i] == b'/') {
                 i += 1;
@@ -105,10 +119,18 @@ fn xml_of(b: &[u8]) -> Option<String> {
         let body = b.get(at + 8..)?;
         let len = u32::from_le_bytes(b.get(at + 4..at + 8)?.try_into().ok()?) as usize;
         let body = &body[..len.min(body.len())];
-        return Some(String::from_utf8_lossy(body).trim_end_matches('\0').to_string());
+        return Some(
+            String::from_utf8_lossy(body)
+                .trim_end_matches('\0')
+                .to_string(),
+        );
     }
     let at = b.iter().position(|&c| c == b'<')?;
-    Some(String::from_utf8_lossy(&b[at..]).trim_end_matches('\0').to_string())
+    Some(
+        String::from_utf8_lossy(&b[at..])
+            .trim_end_matches('\0')
+            .to_string(),
+    )
 }
 
 pub fn index_of(id: &str) -> Option<usize> {
@@ -119,13 +141,27 @@ pub fn index_of(id: &str) -> Option<usize> {
 pub fn snap(kind: u8, v: f32) -> i32 {
     let v = f64::from(v).clamp(0., 1.);
     match kind {
-        b'b' => if v >= 0.5 { 1000 } else { 0 },
+        b'b' => {
+            if v >= 0.5 {
+                1000
+            } else {
+                0
+            }
+        }
         b't' => (v * 2.).round() as i32 * 500,
         b'v' => crate::voices_value((1 + (v * 32.) as i32).min(32)),
         b'l' => [100, 400, 700, 1000][((v * 3.) as usize).min(3)],
         b'p' => [100, 500, 1000][((v * 2.) as usize).min(2)],
         b'x' => ((v * 14.).round() / 14. * 1000.).round() as i32,
-        b'n' => if v < 1. / 3. { 100 } else if v < 2. / 3. { 500 } else { 900 },
+        b'n' => {
+            if v < 1. / 3. {
+                100
+            } else if v < 2. / 3. {
+                500
+            } else {
+                900
+            }
+        }
         _ => (v * 1000.).round() as i32,
     }
 }
@@ -157,7 +193,11 @@ fn from_obxf(t: &Tag, version: &str) -> Imported {
             v[k] = (v[k] * 7.).round().clamp(0., 7.) / 31.;
         }
     }
-    finish(&v, t.get("programName").unwrap_or("Init"), t.get("author").unwrap_or(""))
+    finish(
+        &v,
+        t.get("programName").unwrap_or("Init"),
+        t.get("author").unwrap_or(""),
+    )
 }
 
 // OB-Xd's parameter numbers, as they are written to disk.
@@ -238,30 +278,53 @@ fn logsc(p: f32, lo: f32, hi: f32, rolloff: f32) -> f32 {
     (((p * (rolloff + 1.).ln()).exp() - 1.) / rolloff) * (hi - lo) + lo
 }
 fn inv_linsc(y: f32, lo: f32, hi: f32) -> f32 {
-    if hi == lo { 0. } else { ((y - lo) / (hi - lo)).clamp(0., 1.) }
+    if hi == lo {
+        0.
+    } else {
+        ((y - lo) / (hi - lo)).clamp(0., 1.)
+    }
 }
 fn inv_logsc(y: f32, lo: f32, hi: f32, rolloff: f32) -> f32 {
     if hi == lo {
         return 0.;
     }
     let t = rolloff * (y - lo) / (hi - lo) + 1.;
-    if t <= 0. { 0. } else { (t.ln() / (rolloff + 1.).ln()).clamp(0., 1.) }
+    if t <= 0. {
+        0.
+    } else {
+        (t.ln() / (rolloff + 1.).ln()).clamp(0., 1.)
+    }
 }
 
 /// An OB-Xd program (`Val_<n>` attributes, or the bare number in the oldest files).
 fn from_obxd(t: &Tag) -> Imported {
     use xd::*;
     let mut v = defaults();
-    let val = |n: usize| t.number(&format!("Val_{n}")).or_else(|| t.number(&n.to_string())).unwrap_or(0.);
+    let val = |n: usize| {
+        t.number(&format!("Val_{n}"))
+            .or_else(|| t.number(&n.to_string()))
+            .unwrap_or(0.)
+    };
     let mut set = |id: &str, x: f32| {
         if let Some(k) = index_of(id) {
             v[k] = x;
         }
     };
     for (id, x) in [
-        ("Osc2Keytrack", 1.), ("EnvToPitchInvert", 0.), ("EnvToPWInvert", 0.), ("RingModMix", 0.), ("NoiseColor", 0.),
-        ("Filter4PoleXpander", 0.), ("FilterXpanderMode", 0.), ("AmpEnvAttackCurve", 0.), ("FilterEnvAttackCurve", 0.),
-        ("LFO1PW", 0.), ("LFO1ToVolume", 0.), ("VibratoWave", 0.), ("NotePriority", 0.), ("EnvLegatoMode", 0.),
+        ("Osc2Keytrack", 1.),
+        ("EnvToPitchInvert", 0.),
+        ("EnvToPWInvert", 0.),
+        ("RingModMix", 0.),
+        ("NoiseColor", 0.),
+        ("Filter4PoleXpander", 0.),
+        ("FilterXpanderMode", 0.),
+        ("AmpEnvAttackCurve", 0.),
+        ("FilterEnvAttackCurve", 0.),
+        ("LFO1PW", 0.),
+        ("LFO1ToVolume", 0.),
+        ("VibratoWave", 0.),
+        ("NotePriority", 0.),
+        ("EnvLegatoMode", 0.),
     ] {
         set(id, x);
     }
@@ -274,7 +337,11 @@ fn from_obxd(t: &Tag) -> Imported {
     set("Tune", val(TUNE));
     set("Transpose", transpose.clamp(0, 4) as f32 * 0.25);
     // Global.
-    let vc = if new_format { val(VOICE_COUNT) } else { val(VOICE_COUNT) * 0.25 };
+    let vc = if new_format {
+        val(VOICE_COUNT)
+    } else {
+        val(VOICE_COUNT) * 0.25
+    };
     let voices = (((vc * 31.).round() - 0.000_001) as i32 + 1).clamp(1, 32);
     set("Polyphony", ((voices - 1) as f32 + 0.5) / 32.);
     set("HQMode", val(FILTER_WARM));
@@ -282,12 +349,25 @@ fn from_obxd(t: &Tag) -> Imported {
     set("PitchBendUp", bend);
     set("PitchBendDown", bend);
     set("BendOsc2Only", val(BENDOSC2));
-    set("VibratoRate", inv_linsc(logsc(val(BENDLFORATE), 3., 10., 19.), 2., 12.));
+    set(
+        "VibratoRate",
+        inv_linsc(logsc(val(BENDLFORATE), 3., 10., 19.), 2., 12.),
+    );
     set("Portamento", val(PORTAMENTO));
     set("Unison", val(UNISON));
-    set("UnisonDetune", inv_logsc(logsc(val(UDET), 0.001, 0.90, 19.), 0.001, 1.0, 19.));
+    set(
+        "UnisonDetune",
+        inv_logsc(logsc(val(UDET), 0.001, 0.90, 19.), 0.001, 1.0, 19.),
+    );
     set("EnvLegatoMode", val(LEGATOMODE));
-    set("NotePriority", if val(ASPLAYEDALLOCATION) > 0.5 { 0. } else { 0.5 });
+    set(
+        "NotePriority",
+        if val(ASPLAYEDALLOCATION) > 0.5 {
+            0.
+        } else {
+            0.5
+        },
+    );
     // Oscillators.
     let (mut p1, mut p2) = (val(OSC1P) * 48., val(OSC2P) * 48.);
     if p1 <= 36. && p2 <= 36. && transpose > 4 {
@@ -341,9 +421,15 @@ fn from_obxd(t: &Tag) -> Imported {
     set("LFO1TempoSync", if sync { 1. } else { 0. });
     if sync {
         const TO_XF: [f32; 9] = [1., 4., 5., 7., 10., 11., 13., 15., 16.];
-        set("LFO1Rate", TO_XF[((val(LFOFREQ) * 8.) as usize).min(8)] / 20.);
+        set(
+            "LFO1Rate",
+            TO_XF[((val(LFOFREQ) * 8.) as usize).min(8)] / 20.,
+        );
     } else {
-        set("LFO1Rate", inv_logsc(logsc(val(LFOFREQ), 0., 50., 120.), 0., 250., 3775.));
+        set(
+            "LFO1Rate",
+            inv_logsc(logsc(val(LFOFREQ), 0., 50., 120.), 0., 250., 3775.),
+        );
     }
     let blend = |x: f32| if x >= 0.5 { 0. } else { 0.5 };
     let tri = |x: f32| if x >= 0.5 { 0.5 } else { 0. };
@@ -379,7 +465,9 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Imported>, &'static str> {
         "OB-Xf" => {
             let version = root.get("ob-xf_version").unwrap_or("").to_string();
             if programs().next().is_some() {
-                programs().map(|t| from_obxf(t, t.get("ob-xf_version").unwrap_or(&version))).collect()
+                programs()
+                    .map(|t| from_obxf(t, t.get("ob-xf_version").unwrap_or(&version)))
+                    .collect()
             } else {
                 vec![from_obxf(root, &version)]
             }
@@ -387,14 +475,26 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Imported>, &'static str> {
         "discoDSP" | "Datsounds" => {
             if programs().next().is_some() {
                 // A bank's empty slots are called "Default".
-                programs().filter(|t| !t.get("programName").unwrap_or("Default").trim().eq_ignore_ascii_case("default")).map(from_obxd).collect()
+                programs()
+                    .filter(|t| {
+                        !t.get("programName")
+                            .unwrap_or("Default")
+                            .trim()
+                            .eq_ignore_ascii_case("default")
+                    })
+                    .map(from_obxd)
+                    .collect()
             } else {
                 vec![from_obxd(root)]
             }
         }
         _ => return Err(NOT),
     };
-    if out.is_empty() { Err("NO PATCHES IN THE FILE") } else { Ok(out) }
+    if out.is_empty() {
+        Err("NO PATCHES IN THE FILE")
+    } else {
+        Ok(out)
+    }
 }
 
 #[cfg(test)]
@@ -433,7 +533,10 @@ mod tests {
         let got = parse(&b).unwrap();
         assert_eq!(got[0].name, "A & B");
         assert_eq!(got[0].values[index_of("Volume").unwrap()], 300);
-        assert_eq!(crate::voices(i32::from(got[0].values[index_of("Polyphony").unwrap()])), 8);
+        assert_eq!(
+            crate::voices(i32::from(got[0].values[index_of("Polyphony").unwrap()])),
+            8
+        );
     }
 
     #[test]

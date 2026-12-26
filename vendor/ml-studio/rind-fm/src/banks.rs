@@ -39,7 +39,16 @@ pub fn builtin_voice(bank: usize, voice: usize) -> Voice {
 
 /// A voice's name: its ten characters, tidied.
 pub fn name_of(v: &Voice) -> String {
-    let s: String = v[145..155].iter().map(|&b| if (32..127).contains(&b) { b as char } else { ' ' }).collect();
+    let s: String = v[145..155]
+        .iter()
+        .map(|&b| {
+            if (32..127).contains(&b) {
+                b as char
+            } else {
+                ' '
+            }
+        })
+        .collect();
     s.trim().to_string()
 }
 
@@ -92,6 +101,13 @@ pub fn parse_syx(bytes: &[u8], name: &str) -> Vec<Bank> {
     voices
         .chunks(32)
         .enumerate()
-        .map(|(i, v)| Bank { name: if chunks > 1 { format!("{name} {}", i + 1) } else { name.to_string() }, voices: v.to_vec() })
+        .map(|(i, v)| Bank {
+            name: if chunks > 1 {
+                format!("{name} {}", i + 1)
+            } else {
+                name.to_string()
+            },
+            voices: v.to_vec(),
+        })
         .collect()
 }

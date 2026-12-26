@@ -4,7 +4,11 @@
 // ships (`banks/`) and any `.odin` patch other people made. The editor and the settings are Honeydew's.
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 use ml_mix_core::instrument::{Instrument, Synth};
-use ml_small_fx::{Mark, Spec, editor::Extension, params::{self, FxParams}};
+use ml_small_fx::{
+    Mark, Spec,
+    editor::Extension,
+    params::{self, FxParams},
+};
 #[cfg(not(feature = "linked"))]
 use nih_plug::prelude::*;
 use std::{
@@ -33,7 +37,13 @@ unsafe extern "C" {
     fn odin_event(o: *mut c_void, status: c_int, d1: c_int, d2: c_int, at: c_int);
     fn odin_render(o: *mut c_void, l: *mut f32, r: *mut f32, n: c_int);
     fn odin_set(o: *mut c_void, id: *const c_char, value: f32) -> c_int;
-    fn odin_set_prop(o: *mut c_void, tree: *const c_char, key: *const c_char, value: f64, as_int: c_int) -> c_int;
+    fn odin_set_prop(
+        o: *mut c_void,
+        tree: *const c_char,
+        key: *const c_char,
+        value: f64,
+        as_int: c_int,
+    ) -> c_int;
     fn odin_tempo(o: *mut c_void, bpm: f32);
 }
 
@@ -57,7 +67,12 @@ pub static SPEC: Spec = Spec {
     cards: &[],
     controls: &[],
     display: None,
-    mark: Mark { x: 744., y: 548., anchor: 1., stacked: false },
+    mark: Mark {
+        x: 744.,
+        y: 548.,
+        anchor: 1.,
+        stacked: false,
+    },
     hint: None,
     labels: &[],
     text,
@@ -68,11 +83,15 @@ pub static SPEC: Spec = Spec {
 
 /// A setting as the hint and the host show it.
 pub fn text(k: usize, v: i32) -> String {
-    let Some(i) = INFO.get(k) else { return String::new() };
+    let Some(i) = INFO.get(k) else {
+        return String::new();
+    };
     let x = patch::real(k, v);
     match i.unit {
         b'n' => {
-            let name = PICK[usize::from(i.table)].get(v.max(0) as usize).map_or("", |t| t.1);
+            let name = PICK[usize::from(i.table)]
+                .get(v.max(0) as usize)
+                .map_or("", |t| t.1);
             name.to_string()
         }
         b'b' => if v >= 1 { "On" } else { "Off" }.to_string(),
@@ -100,7 +119,10 @@ fn parse(k: usize, t: &str) -> Option<i32> {
     match i.unit {
         b'n' => {
             let w = word.to_ascii_lowercase();
-            PICK[usize::from(i.table)].iter().position(|t| t.1.to_ascii_lowercase().starts_with(&w)).map(|p| p as i32)
+            PICK[usize::from(i.table)]
+                .iter()
+                .position(|t| t.1.to_ascii_lowercase().starts_with(&w))
+                .map(|p| p as i32)
         }
         b'b' => match word.to_ascii_lowercase().as_str() {
             "on" | "1" => Some(1),
@@ -108,7 +130,11 @@ fn parse(k: usize, t: &str) -> Option<i32> {
             _ => None,
         },
         unit => {
-            let mut n = word.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%').parse::<f64>().ok().filter(|n| n.is_finite())?;
+            let mut n = word
+                .trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%')
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.is_finite())?;
             let lower = t.to_ascii_lowercase();
             n = match unit {
                 b'%' | b'x' => n / 100.,
@@ -127,7 +153,12 @@ fn names() -> &'static [(CString, CString)] {
     static N: OnceLock<Vec<(CString, CString)>> = OnceLock::new();
     N.get_or_init(|| {
         INFO.iter()
-            .map(|i| (CString::new(i.tree).unwrap_or_default(), CString::new(i.key).unwrap_or_default()))
+            .map(|i| {
+                (
+                    CString::new(i.tree).unwrap_or_default(),
+                    CString::new(i.key).unwrap_or_default(),
+                )
+            })
             .collect()
     })
 }
@@ -154,7 +185,9 @@ pub(crate) enum Source {
 /// What the saved state says is loaded (its tail, after the settings).
 pub(crate) fn source_of(raw: &[u8]) -> Source {
     let at = params::state_len(&SPEC);
-    let Some(t) = raw.get(at..at + 2) else { return Source::Init };
+    let Some(t) = raw.get(at..at + 2) else {
+        return Source::Init;
+    };
     let i = u16::from_le_bytes([t[0], t[1]]);
     if i != NONE && usize::from(i) < presets::bank().patches.len() {
         return Source::Factory(usize::from(i));
@@ -173,7 +206,13 @@ impl Source {
         match self {
             Source::Init => Key(0, 0, 0),
             Source::Factory(i) => Key(1, *i, 0),
-            Source::File(b) => Key(2, b.len(), b.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &c| (h ^ u64::from(c)).wrapping_mul(0x0100_0000_01b3))),
+            Source::File(b) => Key(
+                2,
+                b.len(),
+                b.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &c| {
+                    (h ^ u64::from(c)).wrapping_mul(0x0100_0000_01b3)
+                }),
+            ),
         }
     }
 }
@@ -202,7 +241,11 @@ fn build(rate: f32, source: &Source) -> (Engine, Vec<i32>) {
 }
 
 enum Job {
-    Build { rate: f32, source: Source, serial: u64 },
+    Build {
+        rate: f32,
+        source: Source,
+        serial: u64,
+    },
     /// An engine the sound is done with, freed here so that the audio thread does not.
     Free(Engine),
 }
@@ -224,9 +267,20 @@ fn worker(rx: Receiver<Job>, tx: Sender<Built>) {
         let last = queue.iter().rposition(|j| matches!(j, Job::Build { .. }));
         for (n, job) in std::mem::take(&mut queue).into_iter().enumerate() {
             match job {
-                Job::Build { rate, source, serial } if Some(n) == last => {
+                Job::Build {
+                    rate,
+                    source,
+                    serial,
+                } if Some(n) == last => {
                     let (engine, values) = build(rate, &source);
-                    if tx.send(Built { engine, values, serial }).is_err() {
+                    if tx
+                        .send(Built {
+                            engine,
+                            values,
+                            serial,
+                        })
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -278,7 +332,9 @@ impl Odin {
         unsafe {
             match INFO[k].kind {
                 Kind::Float | Kind::Int => odin_set(self.engine.0, key.as_ptr(), x as f32),
-                Kind::Pick | Kind::Prop => odin_set_prop(self.engine.0, tree.as_ptr(), key.as_ptr(), x, 1),
+                Kind::Pick | Kind::Prop => {
+                    odin_set_prop(self.engine.0, tree.as_ptr(), key.as_ptr(), x, 1)
+                }
                 Kind::Amount => odin_set_prop(self.engine.0, tree.as_ptr(), key.as_ptr(), x, 0),
             };
         }
@@ -313,7 +369,11 @@ impl Odin {
                 self.key = Some(source.key());
                 self.serial += 1;
                 self.pending = true;
-                let _ = loader.jobs.send(Job::Build { rate: self.rate, source, serial: self.serial });
+                let _ = loader.jobs.send(Job::Build {
+                    rate: self.rate,
+                    source,
+                    serial: self.serial,
+                });
             }
         }
         while let Ok(b) = loader.built.try_recv() {
@@ -331,7 +391,15 @@ impl Odin {
 
     fn event(&self, status: u8, d1: u8, d2: u8) {
         if !self.engine.0.is_null() {
-            unsafe { odin_event(self.engine.0, c_int::from(status), c_int::from(d1), c_int::from(d2), 0) };
+            unsafe {
+                odin_event(
+                    self.engine.0,
+                    c_int::from(status),
+                    c_int::from(d1),
+                    c_int::from(d2),
+                    0,
+                )
+            };
         }
     }
 }
@@ -354,7 +422,11 @@ impl Synth for Odin {
         let (jobs, rx) = channel();
         let (tx, built) = channel();
         self.serial = 0;
-        if std::thread::Builder::new().name("rind-odin-loader".into()).spawn(move || worker(rx, tx)).is_ok() {
+        if std::thread::Builder::new()
+            .name("rind-odin-loader".into())
+            .spawn(move || worker(rx, tx))
+            .is_ok()
+        {
             self.loader = Some(Loader { jobs, built });
         } else {
             self.loader = None;
@@ -407,7 +479,14 @@ impl Synth for Odin {
         let mut at = 0;
         while at < n {
             let len = (n - at).min(512);
-            unsafe { odin_render(self.engine.0, l[at..].as_mut_ptr(), r[at..].as_mut_ptr(), len as c_int) };
+            unsafe {
+                odin_render(
+                    self.engine.0,
+                    l[at..].as_mut_ptr(),
+                    r[at..].as_mut_ptr(),
+                    len as c_int,
+                )
+            };
             at += len;
         }
         for x in l[..n].iter_mut().chain(&mut r[..n]) {

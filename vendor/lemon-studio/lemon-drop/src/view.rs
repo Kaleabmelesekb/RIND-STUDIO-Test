@@ -112,15 +112,37 @@ pub enum Kind {
 }
 
 pub fn kind(c: Ctl) -> Kind {
-    let k = |min, max, def| Kind::Knob { min, max, def, bipolar: false, wrap: false };
-    let b = |min, max, def| Kind::Knob { min, max, def, bipolar: true, wrap: false };
+    let k = |min, max, def| Kind::Knob {
+        min,
+        max,
+        def,
+        bipolar: false,
+        wrap: false,
+    };
+    let b = |min, max, def| Kind::Knob {
+        min,
+        max,
+        def,
+        bipolar: true,
+        wrap: false,
+    };
     match c {
-        Ctl::Gain => Kind::Fader { min: -120, max: 120, def: 0 },
+        Ctl::Gain => Kind::Fader {
+            min: -120,
+            max: 120,
+            def: 0,
+        },
         Ctl::Fade => k(0, NEVER, NEVER),
         Ctl::Bevel => b(-256, 256, 64),
         Ctl::Corners => k(0, 512, 256),
         Ctl::Punches => b(-24, 24, 0),
-        Ctl::Hue => Kind::Knob { min: 0, max: 255, def: 0, bipolar: false, wrap: true },
+        Ctl::Hue => Kind::Knob {
+            min: 0,
+            max: 255,
+            def: 0,
+            bipolar: false,
+            wrap: true,
+        },
         Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity => k(0, 256, 256),
         Ctl::ScopeLength | Ctl::VecLength => k(500, 5000, 1000),
         Ctl::ScopeRepeat => k(1000, 10000, 2000),
@@ -197,7 +219,10 @@ pub fn set_value(st: &mut State, c: Ctl, target: usize, v: i32) {
         Ctl::VecThick => st.vector_thickness = v,
         _ => return,
     }
-    if matches!(c, Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity) {
+    if matches!(
+        c,
+        Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity
+    ) {
         st.set_paint(t, p);
     }
 }
@@ -275,9 +300,13 @@ pub fn hint(st: &State, c: Ctl, target: usize) -> String {
         Ctl::Visible => "Show the display".into(),
         Ctl::Mini => "Mini view: the floating display at its small size".into(),
         Ctl::Background => "Draw the display's background and frame".into(),
-        Ctl::Solid => "Solid: the floating display takes the mouse (off: clicks go through it)".into(),
+        Ctl::Solid => {
+            "Solid: the floating display takes the mouse (off: clicks go through it)".into()
+        }
         Ctl::Front => "Keep in front: the floating display stays above every window".into(),
-        Ctl::Desktop => "On desktop: the floating display stays when the host is hidden or minimised".into(),
+        Ctl::Desktop => {
+            "On desktop: the floating display stays when the host is hidden or minimised".into()
+        }
         Ctl::Bevel => {
             if v >= 0 {
                 format!("Bevel / reflection: {} reflection", pct(v, 256))
@@ -299,15 +328,25 @@ pub fn hint(st: &State, c: Ctl, target: usize) -> String {
         Ctl::Object => format!("Object opacity: {v}"),
         Ctl::Opacity => format!("Colour opacity: {v}"),
         Ctl::Tab(m) => format!("{} settings", m.name()),
-        Ctl::Auto => "Auto visual mode: the meter when the display is tall, the oscilloscope when it is wide".into(),
+        Ctl::Auto => {
+            "Auto visual mode: the meter when the display is tall, the oscilloscope when it is wide"
+                .into()
+        }
         Ctl::ScopeLength | Ctl::SpecLength | Ctl::VecLength => {
             format!("Update (block length): {}", ms(v))
         }
-        Ctl::ScopeRepeat => format!("Window (block repeat): {}, {:.1} ms shown", ms(v), crate::analysis::scope_span(st) * 1000.0),
+        Ctl::ScopeRepeat => format!(
+            "Window (block repeat): {}, {:.1} ms shown",
+            ms(v),
+            crate::analysis::scope_span(st) * 1000.0
+        ),
         Ctl::Separation => format!("Stereo separation: {}", v.max(0) / 10),
         Ctl::Pinch => "Pinch the trace's ends".into(),
         Ctl::Interpolate => "Interpolate between samples".into(),
-        Ctl::SpecRes => format!("Maximum resolution: {} bands", crate::analysis::bands(st.spectrum_res)),
+        Ctl::SpecRes => format!(
+            "Maximum resolution: {} bands",
+            crate::analysis::bands(st.spectrum_res)
+        ),
         Ctl::SpecCurve => format!("Frequency curve: {}", pct(v, 256)),
         Ctl::SpecRange => format!("dB range: {v} dB"),
         Ctl::Natural => "Natural weighting: +3 dB per octave, so pink noise draws level".into(),
@@ -321,7 +360,10 @@ pub fn hint(st: &State, c: Ctl, target: usize) -> String {
         Ctl::MeterMode => format!("Meter: {}", METER_MODES[st.meter_mode_index()].1),
         Ctl::MeterDecay => format!("Decay speed: {}", pct(v, 5000)),
         Ctl::VecThick => format!("Thickness: {:.2}", v as f32 / 100.0),
-        Ctl::VecMode => format!("Drawing: {}", VECTOR_MODES[st.vector_mode.clamp(0, 3) as usize]),
+        Ctl::VecMode => format!(
+            "Drawing: {}",
+            VECTOR_MODES[st.vector_mode.clamp(0, 3) as usize]
+        ),
         Ctl::Additive => "Add: additive drawing".into(),
         Ctl::Display => String::new(),
     }
@@ -377,14 +419,33 @@ pub fn layout(st: &State) -> Vec<(Ctl, Rect)> {
     let mut v = vec![(Ctl::Display, DISPLAY)];
     // Input.
     let ic = INPUT_CARD;
-    v.push((Ctl::Gain, Rect::new(ic.x + 14.0, ic.y + BAND + 8.0, 22.0, 84.0)));
+    v.push((
+        Ctl::Gain,
+        Rect::new(ic.x + 14.0, ic.y + BAND + 8.0, 22.0, 84.0),
+    ));
     v.push((Ctl::Fade, knob(ic.x + 80.0, ic.y + BAND + 34.0)));
-    v.push((Ctl::Hold, Rect::new(ic.x + 52.0, ic.bottom() - 34.0, 56.0, 22.0)));
+    v.push((
+        Ctl::Hold,
+        Rect::new(ic.x + 52.0, ic.bottom() - 34.0, 56.0, 22.0),
+    ));
     // Appearance.
     let lc = LOOK_CARD;
-    v.push((Ctl::Title, Rect::new(lc.x + 8.0, lc.y + BAND + 6.0, lc.w - 16.0, 18.0)));
+    v.push((
+        Ctl::Title,
+        Rect::new(lc.x + 8.0, lc.y + BAND + 6.0, lc.w - 16.0, 18.0),
+    ));
     let tx = lc.x + 16.0;
-    for (i, c) in [Ctl::Visible, Ctl::Mini, Ctl::Background, Ctl::Solid, Ctl::Front, Ctl::Desktop].into_iter().enumerate() {
+    for (i, c) in [
+        Ctl::Visible,
+        Ctl::Mini,
+        Ctl::Background,
+        Ctl::Solid,
+        Ctl::Front,
+        Ctl::Desktop,
+    ]
+    .into_iter()
+    .enumerate()
+    {
         v.push((c, toggle(tx, lc.y + BAND + 38.0 + 16.0 * i as f32, 104.0)));
     }
     let kx = lc.x + 216.0;
@@ -394,8 +455,14 @@ pub fn layout(st: &State) -> Vec<(Ctl, Rect)> {
     v.push((Ctl::Punches, knob(kx, lc.y + BAND + 98.0)));
     // Colours.
     let cc = COLOR_CARD;
-    v.push((Ctl::Target, Rect::new(cc.x + 8.0, cc.y + BAND + 6.0, cc.w - 42.0, 18.0)));
-    v.push((Ctl::Hue, Rect::new(cc.x + 18.0, cc.y + BAND + 40.0, 44.0, 44.0)));
+    v.push((
+        Ctl::Target,
+        Rect::new(cc.x + 8.0, cc.y + BAND + 6.0, cc.w - 42.0, 18.0),
+    ));
+    v.push((
+        Ctl::Hue,
+        Rect::new(cc.x + 18.0, cc.y + BAND + 40.0, 44.0, 44.0),
+    ));
     v.push((Ctl::Light, knob(cc.x + 104.0, cc.y + BAND + 48.0)));
     v.push((Ctl::Sat, knob(cc.x + 170.0, cc.y + BAND + 48.0)));
     v.push((Ctl::Object, knob(cc.x + 104.0, cc.y + BAND + 102.0)));
@@ -403,9 +470,15 @@ pub fn layout(st: &State) -> Vec<(Ctl, Rect)> {
     // Mode: the tabs along the bottom, the settings over them.
     let mc = MODE_CARD;
     for (i, m) in Mode::ALL.into_iter().enumerate() {
-        v.push((Ctl::Tab(m), Rect::new(mc.x + 6.0 + 96.0 * i as f32, mc.bottom() - 24.0, 92.0, 20.0)));
+        v.push((
+            Ctl::Tab(m),
+            Rect::new(mc.x + 6.0 + 96.0 * i as f32, mc.bottom() - 24.0, 92.0, 20.0),
+        ));
     }
-    v.push((Ctl::Auto, toggle(mc.right() - 130.0, mc.bottom() - 14.0, 124.0)));
+    v.push((
+        Ctl::Auto,
+        toggle(mc.right() - 130.0, mc.bottom() - 14.0, 124.0),
+    ));
     let y = mc.y + 22.0;
     let at = |i: f32| mc.x + 70.0 + 96.0 * i;
     let list = |x: f32| Rect::new(x - 34.0, y - 9.0, 96.0, 18.0);
@@ -443,7 +516,11 @@ pub fn layout(st: &State) -> Vec<(Ctl, Rect)> {
 
 /// The control under a point (the display last: the cards are drawn over nothing of it).
 pub fn hit(st: &State, x: f32, y: f32) -> Option<Ctl> {
-    layout(st).into_iter().rev().find(|(_, r)| r.contains(x, y)).map(|(c, _)| c)
+    layout(st)
+        .into_iter()
+        .rev()
+        .find(|(_, r)| r.contains(x, y))
+        .map(|(c, _)| c)
 }
 
 /// What the painter needs besides the state.
@@ -457,8 +534,16 @@ pub struct Ui {
 
 fn knob_value(st: &State, c: Ctl, target: usize) -> (f32, bool) {
     match kind(c) {
-        Kind::Knob { min, max, bipolar, .. } if max > min => (((value(st, c, target).clamp(min, max) - min) as f32 / (max - min) as f32), bipolar),
-        Kind::Fader { min, max, .. } if max > min => (((value(st, c, target).clamp(min, max) - min) as f32 / (max - min) as f32), true),
+        Kind::Knob {
+            min, max, bipolar, ..
+        } if max > min => (
+            ((value(st, c, target).clamp(min, max) - min) as f32 / (max - min) as f32),
+            bipolar,
+        ),
+        Kind::Fader { min, max, .. } if max > min => (
+            ((value(st, c, target).clamp(min, max) - min) as f32 / (max - min) as f32),
+            true,
+        ),
         _ => (0.0, false),
     }
 }
@@ -466,7 +551,10 @@ fn knob_value(st: &State, c: Ctl, target: usize) -> (f32, bool) {
 fn card(c: &mut Canvas, r: Rect, title: &str) {
     lemon::plug_panel(c, r);
     c.text(SMALL, r.x + 10.0, r.y + 3.0, plug::DIM, title);
-    c.fill_rect(Rect::new(r.x + 6.0, r.y + BAND, r.w - 12.0, 1.0), plug::PANEL_LINE);
+    c.fill_rect(
+        Rect::new(r.x + 6.0, r.y + BAND, r.w - 12.0, 1.0),
+        plug::PANEL_LINE,
+    );
 }
 
 /// Paints the cards and their controls (not the display).
@@ -480,15 +568,35 @@ pub fn paint_panel(c: &mut Canvas, st: &State, ui: &Ui) {
         match kind(ctl) {
             Kind::Knob { .. } => {
                 let (v, bipolar) = knob_value(st, ctl, ui.target);
-                lemon::dial(c, r.cx(), r.cy(), r.w / 2.0, 3.5, v, bipolar, brand::MAIN, look);
+                lemon::dial(
+                    c,
+                    r.cx(),
+                    r.cy(),
+                    r.w / 2.0,
+                    3.5,
+                    v,
+                    bipolar,
+                    brand::MAIN,
+                    look,
+                );
                 let cap = caption(ctl);
                 if matches!(ctl, Ctl::Hue) {
-                    c.text_center(LABEL, Rect::new(r.x - 10.0, r.bottom() + 2.0, r.w + 20.0, 12.0), plug::DIM, cap);
+                    c.text_center(
+                        LABEL,
+                        Rect::new(r.x - 10.0, r.bottom() + 2.0, r.w + 20.0, 12.0),
+                        plug::DIM,
+                        cap,
+                    );
                 } else if r.y > MODE_CARD.y {
                     // Mode knobs: caption on the left.
                     c.text_right(LABEL, r.x - 6.0, r.cy() - 7.0, plug::DIM, cap);
                 } else {
-                    c.text_center(LABEL, Rect::new(r.x - 20.0, r.bottom() + 1.0, r.w + 40.0, 12.0), plug::DIM, cap);
+                    c.text_center(
+                        LABEL,
+                        Rect::new(r.x - 20.0, r.bottom() + 1.0, r.w + 40.0, 12.0),
+                        plug::DIM,
+                        cap,
+                    );
                 }
             }
             Kind::Fader { .. } => {
@@ -497,18 +605,39 @@ pub fn paint_panel(c: &mut Canvas, st: &State, ui: &Ui) {
                 c.fill_rrect(track, 2.0, plug::TRACK);
                 let mid = track.cy();
                 let hy = track.bottom() - v * track.h;
-                c.fill_rect(Rect::new(track.x, mid.min(hy), track.w, (hy - mid).abs()), brand::MAIN);
+                c.fill_rect(
+                    Rect::new(track.x, mid.min(hy), track.w, (hy - mid).abs()),
+                    brand::MAIN,
+                );
                 let cap = Rect::new(r.x, hy - 5.0, r.w, 10.0);
-                let face = if look.hover || look.pressed { Color::rgb(0x5c5c5c) } else { plug::FACE };
+                let face = if look.hover || look.pressed {
+                    Color::rgb(0x5c5c5c)
+                } else {
+                    plug::FACE
+                };
                 c.fill_rrect(cap, 3.0, plug::FACE_LINE);
                 c.fill_rrect(cap.inset(1.0), 2.0, face);
-                c.fill_rect(Rect::new(cap.x + 3.0, cap.cy() - 0.5, cap.w - 6.0, 1.0), brand::MAIN);
-                c.text_center(LABEL, Rect::new(r.x - 8.0, r.bottom() + 2.0, r.w + 16.0, 12.0), plug::DIM, caption(ctl));
+                c.fill_rect(
+                    Rect::new(cap.x + 3.0, cap.cy() - 0.5, cap.w - 6.0, 1.0),
+                    brand::MAIN,
+                );
+                c.text_center(
+                    LABEL,
+                    Rect::new(r.x - 8.0, r.bottom() + 2.0, r.w + 16.0, 12.0),
+                    plug::DIM,
+                    caption(ctl),
+                );
             }
             Kind::Toggle => {
                 let on = toggled(st, ctl);
                 lemon::toggle(c, r.x + 7.0, r.cy(), on, look);
-                c.text(LABEL, r.x + 18.0, r.cy() - 7.0, if look.hover { brand::TEXT } else { plug::DIM }, caption(ctl));
+                c.text(
+                    LABEL,
+                    r.x + 18.0,
+                    r.cy() - 7.0,
+                    if look.hover { brand::TEXT } else { plug::DIM },
+                    caption(ctl),
+                );
             }
             Kind::List => {
                 lemon::field(c, r, look);
@@ -520,7 +649,14 @@ pub fn paint_panel(c: &mut Canvas, st: &State, ui: &Ui) {
                     _ => String::new(),
                 };
                 c.text_clip(SMALL, r.x + 6.0, r.y + 2.0, r.w - 18.0, brand::TEXT, &text);
-                os_ui::kit::triangle(c, r.right() - 8.0, r.cy(), 3.5, os_ui::kit::Dir::Down, plug::DIM);
+                os_ui::kit::triangle(
+                    c,
+                    r.right() - 8.0,
+                    r.cy(),
+                    3.5,
+                    os_ui::kit::Dir::Down,
+                    plug::DIM,
+                );
                 if ctl != Ctl::Target {
                     c.text_right(LABEL, r.x - 6.0, r.cy() - 7.0, plug::DIM, caption(ctl));
                 } else {
@@ -529,18 +665,37 @@ pub fn paint_panel(c: &mut Canvas, st: &State, ui: &Ui) {
                     c.fill_rrect(sw, 3.0, plug::FIELD_LINE);
                     let inner = sw.inset(2.0);
                     c.fill_rect(inner, Color::rgb(0x8a8a8a));
-                    c.fill_rect(Rect::new(inner.x, inner.y, inner.w / 2.0, inner.h / 2.0), Color::rgb(0x5a5a5a));
-                    c.fill_rect(Rect::new(inner.cx(), inner.cy(), inner.w / 2.0, inner.h / 2.0), Color::rgb(0x5a5a5a));
-                    c.fill_rect(inner, crate::display::color(st, ui.target.min(TARGETS - 1), 1.0));
+                    c.fill_rect(
+                        Rect::new(inner.x, inner.y, inner.w / 2.0, inner.h / 2.0),
+                        Color::rgb(0x5a5a5a),
+                    );
+                    c.fill_rect(
+                        Rect::new(inner.cx(), inner.cy(), inner.w / 2.0, inner.h / 2.0),
+                        Color::rgb(0x5a5a5a),
+                    );
+                    c.fill_rect(
+                        inner,
+                        crate::display::color(st, ui.target.min(TARGETS - 1), 1.0),
+                    );
                 }
             }
             Kind::Text => {
                 lemon::field(c, r, look);
                 c.text(SMALL, r.x + 6.0, r.y + 2.0, plug::DIM, "Title");
-                c.text_clip(LABEL, r.x + 36.0, r.y + 1.0, r.w - 42.0, brand::TEXT, &st.title_text());
+                c.text_clip(
+                    LABEL,
+                    r.x + 36.0,
+                    r.y + 1.0,
+                    r.w - 42.0,
+                    brand::TEXT,
+                    &st.title_text(),
+                );
             }
             Kind::Button => {
-                let look = Look { on: ui.held, ..look };
+                let look = Look {
+                    on: ui.held,
+                    ..look
+                };
                 let col = lemon::plug_button(c, r, 5.0, look);
                 c.text_center(LABEL, r, col, caption(ctl));
             }
@@ -564,18 +719,29 @@ mod tests {
     #[test]
     fn controls_do_not_overlap_and_stay_in_their_cards() {
         for m in Mode::ALL {
-            let st = State { mode: m, ..State::new_default() };
+            let st = State {
+                mode: m,
+                ..State::new_default()
+            };
             let l = layout(&st);
             for (i, (a, ra)) in l.iter().enumerate() {
                 let inside = [INPUT_CARD, LOOK_CARD, COLOR_CARD, MODE_CARD, DISPLAY]
                     .iter()
-                    .any(|c| ra.x >= c.x - 0.5 && ra.y >= c.y - 0.5 && ra.right() <= c.right() + 0.5 && ra.bottom() <= c.bottom() + 0.5);
+                    .any(|c| {
+                        ra.x >= c.x - 0.5
+                            && ra.y >= c.y - 0.5
+                            && ra.right() <= c.right() + 0.5
+                            && ra.bottom() <= c.bottom() + 0.5
+                    });
                 assert!(inside, "{a:?} {ra:?}");
                 for (b, rb) in &l[i + 1..] {
                     if *a == Ctl::Display || *b == Ctl::Display {
                         continue;
                     }
-                    assert!(ra.intersect(rb).is_empty(), "{a:?} {ra:?} overlaps {b:?} {rb:?}");
+                    assert!(
+                        ra.intersect(rb).is_empty(),
+                        "{a:?} {ra:?} overlaps {b:?} {rb:?}"
+                    );
                 }
             }
         }
@@ -587,17 +753,26 @@ mod tests {
         set_value(&mut st, Ctl::Hue, WAVEFORM, 300);
         assert_eq!(st.paints[WAVEFORM].hue, 44);
         assert_eq!(st.words[WAVEFORM], st.paints[WAVEFORM].word(false));
-        assert_eq!(st.paints[BACKGROUND], State::new_default().paints[BACKGROUND]);
+        assert_eq!(
+            st.paints[BACKGROUND],
+            State::new_default().paints[BACKGROUND]
+        );
     }
 
     #[test]
     fn every_knob_reads_its_default_on_a_fresh_state() {
         let st = State::new_default();
         for m in Mode::ALL {
-            let st = State { mode: m, ..st.clone() };
+            let st = State {
+                mode: m,
+                ..st.clone()
+            };
             for (c, _) in layout(&st) {
                 if let Kind::Knob { def, .. } | Kind::Fader { def, .. } = kind(c) {
-                    if !matches!(c, Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity) {
+                    if !matches!(
+                        c,
+                        Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity
+                    ) {
                         assert_eq!(value(&st, c, 0), def, "{c:?}");
                     }
                 }

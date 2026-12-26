@@ -22,7 +22,10 @@ pub struct Ring {
 
 impl Ring {
     pub fn new(len: usize) -> Ring {
-        Ring { buf: vec![0.0; len], pos: 0 }
+        Ring {
+            buf: vec![0.0; len],
+            pos: 0,
+        }
     }
     #[inline]
     pub fn read(&self, d: f32) -> f32 {

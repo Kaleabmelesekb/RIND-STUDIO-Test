@@ -17,13 +17,13 @@
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use std::num::NonZeroU32;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use lemon_small_fx::formula_controller::{self as fc, SPEC};
 use lemon_small_fx::params::FxParams;
-use lemon_small_fx::ticks::{send_outputs, Ticks, TICKS_PER_BEAT};
-use lemon_small_fx::{editor, Shared};
+use lemon_small_fx::ticks::{TICKS_PER_BEAT, Ticks, send_outputs};
+use lemon_small_fx::{Shared, editor};
 use nih_plug::prelude::*;
 use os_engine::effects::formula_ctrl::Core;
 
@@ -93,8 +93,11 @@ impl Plugin for LemonFormulaController {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] =
-        &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() }];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
+        main_input_channels: NonZeroU32::new(2),
+        main_output_channels: NonZeroU32::new(2),
+        ..AudioIOLayout::const_default()
+    }];
     const MIDI_OUTPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -106,11 +109,22 @@ impl Plugin for LemonFormulaController {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(editor::FxEditor::new(SPEC, self.params.clone(), self.shared.clone())))
+        Some(Box::new(editor::FxEditor::new(
+            SPEC,
+            self.params.clone(),
+            self.shared.clone(),
+        )))
     }
 
-    fn initialize(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl InitContext<Self>) -> bool {
-        self.shared.rate.store(config.sample_rate.round() as u32, Ordering::Relaxed);
+    fn initialize(
+        &mut self,
+        _layout: &AudioIOLayout,
+        config: &BufferConfig,
+        _ctx: &mut impl InitContext<Self>,
+    ) -> bool {
+        self.shared
+            .rate
+            .store(config.sample_rate.round() as u32, Ordering::Relaxed);
         self.raw_seen = u64::MAX;
         self.update();
         self.sent = [None];
@@ -121,7 +135,12 @@ impl Plugin for LemonFormulaController {
         self.sent = [None];
     }
 
-    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
+    fn process(
+        &mut self,
+        buffer: &mut Buffer,
+        _aux: &mut AuxiliaryBuffers,
+        ctx: &mut impl ProcessContext<Self>,
+    ) -> ProcessStatus {
         self.update();
         let rate = self.shared.rate.load(Ordering::Relaxed).max(1);
         let t = ctx.transport();
@@ -142,7 +161,11 @@ impl Plugin for LemonFormulaController {
         let n = buffer.samples();
         while let Some(e) = self.ticks.next_end(n) {
             // The next tick's start: its value acts on the targets from there (spec "Ticks").
-            let beats = if playing { self.ticks.tick() as f64 / TICKS_PER_BEAT } else { self.stopped_at };
+            let beats = if playing {
+                self.ticks.tick() as f64 / TICKS_PER_BEAT
+            } else {
+                self.stopped_at
+            };
             if playing {
                 self.stopped_at = beats;
             }
@@ -160,12 +183,17 @@ impl ClapPlugin for LemonFormulaController {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Lemon Studio's formula controller");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Utility, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[
+        ClapFeature::AudioEffect,
+        ClapFeature::Utility,
+        ClapFeature::Stereo,
+    ];
 }
 
 impl Vst3Plugin for LemonFormulaController {
     const VST3_CLASS_ID: [u8; 16] = *b"LemonStudioFormC";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
+        &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 // Built as a plugin module: the C entry points hosts look for. Linked into Lemon Studio (`linked` feature): only the
@@ -183,9 +211,18 @@ mod tests {
     #[test]
     fn a_new_instance_is_the_originals_default() {
         let p = LemonFormulaController::default();
-        assert_eq!(p.core.s, os_engine::effects::formula_ctrl::Settings::default());
+        assert_eq!(
+            p.core.s,
+            os_engine::effects::formula_ctrl::Settings::default()
+        );
         assert_eq!(p.core.output(), Some(0.0), "no formula: 0");
-        assert_eq!(<LemonFormulaController as Plugin>::NAME, "Lemon Formula Controller");
-        assert_ne!(<LemonFormulaController as Vst3Plugin>::VST3_CLASS_ID, *b"LemonStudioPeakC");
+        assert_eq!(
+            <LemonFormulaController as Plugin>::NAME,
+            "Lemon Formula Controller"
+        );
+        assert_ne!(
+            <LemonFormulaController as Vst3Plugin>::VST3_CLASS_ID,
+            *b"LemonStudioPeakC"
+        );
     }
 }

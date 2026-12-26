@@ -49,18 +49,33 @@ impl DropEditor {
 }
 
 impl Editor for DropEditor {
-    fn spawn(&self, parent: ParentWindowHandle, context: Arc<dyn GuiContext>) -> Box<dyn Any + Send> {
+    fn spawn(
+        &self,
+        parent: ParentWindowHandle,
+        context: Arc<dyn GuiContext>,
+    ) -> Box<dyn Any + Send> {
         let scale = f32::from_bits(self.scale.load(Ordering::Relaxed));
         let (params, shared) = (self.params.clone(), self.shared.clone());
         match parent {
             #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(hwnd, scale, params, shared, context, self.hwnd.clone())),
+            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(
+                hwnd,
+                scale,
+                params,
+                shared,
+                context,
+                self.hwnd.clone(),
+            )),
             #[cfg(any(target_os = "linux", all(feature = "embed", not(target_os = "macos"))))]
-            ParentWindowHandle::X11Window(window) => Box::new(gui::open(window, scale, params, shared, context, &self.slot)),
+            ParentWindowHandle::X11Window(window) => Box::new(gui::open(
+                window, scale, params, shared, context, &self.slot,
+            )),
             #[cfg(target_os = "macos")]
             ParentWindowHandle::AppKitNsView(v) => {
                 let scale = os_plugkit::gui::backing_scale(v as usize);
-                Box::new(gui::open(v as usize, scale, params, shared, context, &self.slot))
+                Box::new(gui::open(
+                    v as usize, scale, params, shared, context, &self.slot,
+                ))
             }
             _ => {
                 let _ = (context, scale, params, shared);
@@ -172,7 +187,10 @@ pub struct SeeThrough {
 pub fn see_through(over_black: &[u32], over_white: &[u32], out: &mut [u32]) {
     let ch = |v: u32, s: u32| (v >> s) & 0xff;
     for ((o, &b), &w) in out.iter_mut().zip(over_black).zip(over_white) {
-        let through = (ch(w, 16).saturating_sub(ch(b, 16)) + ch(w, 8).saturating_sub(ch(b, 8)) + ch(w, 0).saturating_sub(ch(b, 0))) / 3;
+        let through = (ch(w, 16).saturating_sub(ch(b, 16))
+            + ch(w, 8).saturating_sub(ch(b, 8))
+            + ch(w, 0).saturating_sub(ch(b, 0)))
+            / 3;
         let a = 255 - through;
         *o = (a << 24) | (ch(b, 16).min(a) << 16) | (ch(b, 8).min(a) << 8) | ch(b, 0).min(a);
     }
@@ -254,7 +272,8 @@ impl Logic {
 
     /// Before an edit: the state as it stands, when another display edited it or it was replaced since.
     fn sync(&mut self) {
-        let stale = self.params.edits.load(Ordering::Acquire) != self.edits || self.params.state_version.load(Ordering::Acquire) != self.version;
+        let stale = self.params.edits.load(Ordering::Acquire) != self.edits
+            || self.params.state_version.load(Ordering::Acquire) != self.version;
         if stale && self.drag.is_none() {
             self.reload();
         }
@@ -291,10 +310,13 @@ impl Logic {
     /// `poll` with the time since the last tick (`dt` seconds).
     pub fn tick(&mut self, dt: f32) -> bool {
         let edited = self.params.edits.load(Ordering::Acquire) != self.edits;
-        if (self.params.state_version.load(Ordering::Acquire) != self.version || edited) && self.drag.is_none() {
+        if (self.params.state_version.load(Ordering::Acquire) != self.version || edited)
+            && self.drag.is_none()
+        {
             self.reload();
         }
-        self.an.set_rate(self.shared.rate.load(Ordering::Relaxed) as f32);
+        self.an
+            .set_rate(self.shared.rate.load(Ordering::Relaxed) as f32);
         let mut new = 0;
         if let Ok(s) = self.shared.scope.lock() {
             new = (s.written.saturating_sub(self.seen) as usize).min(s.l.len());
@@ -303,18 +325,30 @@ impl Logic {
         }
         if !self.held() {
             let (l, r) = (std::mem::take(&mut self.l), std::mem::take(&mut self.r));
-            self.an.push(&self.st, &l[..new.min(l.len())], &r[..new.min(r.len())], dt.clamp(0.001, 0.25));
+            self.an.push(
+                &self.st,
+                &l[..new.min(l.len())],
+                &r[..new.min(r.len())],
+                dt.clamp(0.001, 0.25),
+            );
             (self.l, self.r) = (l, r);
         }
         true
     }
 
     fn ui(&self) -> Ui {
-        Ui { hover: self.hover, pressed: self.pressed, target: self.target, held: self.held() }
+        Ui {
+            hover: self.hover,
+            pressed: self.pressed,
+            target: self.target,
+            held: self.held(),
+        }
     }
 
     fn set_hint(&mut self, c: Option<Ctl>) {
-        self.hint = c.map(|c| view::hint(&self.st, c, self.target)).unwrap_or_default();
+        self.hint = c
+            .map(|c| view::hint(&self.st, c, self.target))
+            .unwrap_or_default();
     }
 
     pub fn down(&mut self, x: f32, y: f32, btn: Btn, m: Mods, dbl: bool) -> Vec<Act> {
@@ -337,7 +371,10 @@ impl Logic {
                 vec![Act::Repaint]
             }
             (Kind::Knob { .. } | Kind::Fader { .. }, Btn::Left) => {
-                self.drag = Some(Drag { ctl: c, at: view::value(&self.st, c, self.target) as f32 });
+                self.drag = Some(Drag {
+                    ctl: c,
+                    at: view::value(&self.st, c, self.target) as f32,
+                });
                 vec![Act::Lock, Act::Capture, Act::Repaint]
             }
             (Kind::Knob { .. } | Kind::Fader { .. }, Btn::Right) => {
@@ -450,7 +487,10 @@ impl Logic {
             MenuReq::SpecRes => {
                 let mut m = MenuDef::new(MenuStyle::List);
                 for r in 0..=8 {
-                    let row = m.add(MenuItem::item(&format!("{} bands", crate::analysis::bands(r))), Cmd::Res(r));
+                    let row = m.add(
+                        MenuItem::item(&format!("{} bands", crate::analysis::bands(r))),
+                        Cmd::Res(r),
+                    );
                     if r == self.st.spectrum_res {
                         m.current = Some(row);
                     }
@@ -480,16 +520,43 @@ impl Logic {
             MenuReq::Display => {
                 let mut m = MenuDef::new(MenuStyle::Context);
                 m.head("Window", Cmd::None);
-                m.add(MenuItem::item("Visible").mark(Mark::Check(self.st.visible)), Cmd::Visible);
-                m.add(MenuItem::item("Mini view").mark(Mark::Check(self.st.mini)), Cmd::Mini);
-                m.add(MenuItem::item("Background").mark(Mark::Check(self.st.background)), Cmd::Background);
-                m.add(MenuItem::item("Keep in front").mark(Mark::Check(self.st.keep_in_front)), Cmd::KeepInFront);
-                m.add(MenuItem::item("On desktop").mark(Mark::Check(self.st.on_desktop)), Cmd::OnDesktop);
-                m.add(MenuItem::item("Hold").shortcut("Middle click").mark(Mark::Check(self.held)), Cmd::Hold);
+                m.add(
+                    MenuItem::item("Visible").mark(Mark::Check(self.st.visible)),
+                    Cmd::Visible,
+                );
+                m.add(
+                    MenuItem::item("Mini view").mark(Mark::Check(self.st.mini)),
+                    Cmd::Mini,
+                );
+                m.add(
+                    MenuItem::item("Background").mark(Mark::Check(self.st.background)),
+                    Cmd::Background,
+                );
+                m.add(
+                    MenuItem::item("Keep in front").mark(Mark::Check(self.st.keep_in_front)),
+                    Cmd::KeepInFront,
+                );
+                m.add(
+                    MenuItem::item("On desktop").mark(Mark::Check(self.st.on_desktop)),
+                    Cmd::OnDesktop,
+                );
+                m.add(
+                    MenuItem::item("Hold")
+                        .shortcut("Middle click")
+                        .mark(Mark::Check(self.held)),
+                    Cmd::Hold,
+                );
                 m.head("Mode", Cmd::None);
-                m.add(MenuItem::item("Auto").mark(Mark::Radio(self.st.auto_mode)), Cmd::Mode(None));
+                m.add(
+                    MenuItem::item("Auto").mark(Mark::Radio(self.st.auto_mode)),
+                    Cmd::Mode(None),
+                );
                 for mode in Mode::ALL {
-                    m.add(MenuItem::item(mode.name()).mark(Mark::Radio(!self.st.auto_mode && self.st.mode == mode)), Cmd::Mode(Some(mode)));
+                    m.add(
+                        MenuItem::item(mode.name())
+                            .mark(Mark::Radio(!self.st.auto_mode && self.st.mode == mode)),
+                        Cmd::Mode(Some(mode)),
+                    );
                 }
                 m
             }
@@ -541,7 +608,11 @@ impl Logic {
         match t {
             TypeTarget::Title => {
                 // Single-byte text, as the original stores it.
-                self.st.title = text.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).take(255).collect();
+                self.st.title = text
+                    .chars()
+                    .map(|c| if (c as u32) < 256 { c as u8 } else { b'?' })
+                    .take(255)
+                    .collect();
             }
             TypeTarget::Value(c) => {
                 let Ok(v) = text.trim().parse::<f32>() else {
@@ -551,7 +622,12 @@ impl Logic {
                     Kind::Knob { min, max, .. } | Kind::Fader { min, max, .. } => (min, max),
                     _ => return,
                 };
-                view::set_value(&mut self.st, *c, self.target, (v.round() as i32).clamp(min, max));
+                view::set_value(
+                    &mut self.st,
+                    *c,
+                    self.target,
+                    (v.round() as i32).clamp(min, max),
+                );
             }
         }
         self.commit();
@@ -571,7 +647,11 @@ impl Logic {
 
     /// The floating window's rectangle as stored (the mini view's while it is on), logical screen px.
     pub fn window_rect(&self) -> Rect4 {
-        if self.st.mini { self.st.mini_window } else { self.st.window }
+        if self.st.mini {
+            self.st.mini_window
+        } else {
+            self.st.window
+        }
     }
 
     /// The floating window was moved or resized to `r` (logical screen px): kept in the state.
@@ -592,14 +672,31 @@ impl Logic {
     /// `w * h` of them). Drawn text blends with the pixels under it and leaves them opaque, so the frame is painted
     /// twice, over black and over white: where the two differ the display let the backdrop through, and by how much is
     /// the pixel's transparency.
-    pub fn paint_see_through(&mut self, c: &mut os_ui::Canvas, area: os_ui::Rect, buffers: &mut SeeThrough, out: &mut [u32]) {
+    pub fn paint_see_through(
+        &mut self,
+        c: &mut os_ui::Canvas,
+        area: os_ui::Rect,
+        buffers: &mut SeeThrough,
+        out: &mut [u32],
+    ) {
         let held = self.held();
         let solid = self.st.solid;
-        for (back, buf) in [(os_ui::Color::rgb(0x000000), &mut buffers.over_black), (os_ui::Color::rgb(0xffffff), &mut buffers.over_white)] {
+        for (back, buf) in [
+            (os_ui::Color::rgb(0x000000), &mut buffers.over_black),
+            (os_ui::Color::rgb(0xffffff), &mut buffers.over_white),
+        ] {
             c.clear(back);
             if solid {
                 // All but invisible, so the whole window takes the mouse (a fully clear pixel lets clicks through).
-                c.fill_rect(area, os_ui::Color { r: 0, g: 0, b: 0, a: 1 });
+                c.fill_rect(
+                    area,
+                    os_ui::Color {
+                        r: 0,
+                        g: 0,
+                        b: 0,
+                        a: 1,
+                    },
+                );
             }
             display::paint(c, &self.st, &self.an, area, Pointer { at: self.ptr, held });
             buf.resize(out.len(), 0);
@@ -611,7 +708,13 @@ impl Logic {
     pub fn paint(&mut self, c: &mut os_ui::Canvas) {
         c.clear(plug::BG);
         let held = self.held();
-        display::paint(c, &self.st, &self.an, view::DISPLAY, Pointer { at: self.ptr, held });
+        display::paint(
+            c,
+            &self.st,
+            &self.an,
+            view::DISPLAY,
+            Pointer { at: self.ptr, held },
+        );
         view::paint_panel(c, &self.st, &self.ui());
     }
 }
@@ -635,7 +738,9 @@ mod win32 {
     use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     use super::{Act, Btn, Logic, Mods};
@@ -729,7 +834,11 @@ mod win32 {
 
     unsafe fn state(hwnd: HWND) -> Option<&'static mut Win> {
         let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
-        if p.is_null() { None } else { Some(unsafe { &mut *p }) }
+        if p.is_null() {
+            None
+        } else {
+            Some(unsafe { &mut *p })
+        }
     }
 
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -766,7 +875,8 @@ mod win32 {
                     w.poll();
                     0
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN => {
+                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK
+                | WM_MBUTTONDOWN => {
                     SetFocus(hwnd);
                     let (x, y) = w.mouse(lp);
                     let btn = match msg {
@@ -791,7 +901,9 @@ mod win32 {
                     }
                     if let Some((dx, dy)) = w.lock.delta() {
                         if dx != 0 || dy != 0 {
-                            let acts = w.logic.delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
+                            let acts =
+                                w.logic
+                                    .delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
                             w.run(acts);
                         }
                         return 0;
@@ -828,7 +940,10 @@ mod win32 {
                     let mut r: RECT = std::mem::zeroed();
                     GetWindowRect(hwnd, &mut r);
                     let (sx, sy) = pw::xy(lp);
-                    let (x, y) = ((sx - r.left) as f32 / w.scale, (sy - r.top) as f32 / w.scale);
+                    let (x, y) = (
+                        (sx - r.left) as f32 / w.scale,
+                        (sy - r.top) as f32 / w.scale,
+                    );
                     let notches = ((wp >> 16) & 0xffff) as u16 as i16 as f32 / 120.0;
                     let acts = w.logic.wheel(x, y, notches, mods());
                     w.run(acts);
@@ -867,7 +982,12 @@ mod win32 {
             if self.logic.tick(dt) {
                 self.invalidate();
             }
-            crate::float::ensure(&self.logic.params, &self.logic.shared, self.scale, self.hwnd);
+            crate::float::ensure(
+                &self.logic.params,
+                &self.logic.shared,
+                self.scale,
+                self.hwnd,
+            );
             if self.logic.hint != self.last_hint {
                 self.last_hint = self.logic.hint.clone();
                 if self.logic.hosted {
@@ -891,7 +1011,9 @@ mod win32 {
                     Act::Menu(req, x, y) => {
                         let def = self.logic.menu(&req);
                         let (sx, sy) = self.screen(x, y);
-                        if let Some(cmd) = pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale) {
+                        if let Some(cmd) =
+                            pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale)
+                        {
                             let acts = self.logic.pick(&req, cmd, x, y);
                             self.run(acts);
                         }
@@ -930,7 +1052,14 @@ mod win32 {
                     }
                     1
                 }
-                Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize | Cmd::Notes | Cmd::Edited => 0,
+                Cmd::Changed
+                | Cmd::Note
+                | Cmd::Automate
+                | Cmd::Audio
+                | Cmd::Resizable
+                | Cmd::SetSize
+                | Cmd::Notes
+                | Cmd::Edited => 0,
             }
         }
 
@@ -983,11 +1112,26 @@ mod gui {
     /// Owns the editor thread; dropping it closes the editor.
     pub struct Handle(#[allow(dead_code)] Option<px::EditorThread>);
 
-    pub fn open(parent: px::Parent, scale: f32, params: Arc<DropParams>, shared: Arc<Shared>, _ctx: Arc<dyn GuiContext>, slot: &px::Slot) -> Handle {
+    pub fn open(
+        parent: px::Parent,
+        scale: f32,
+        params: Arc<DropParams>,
+        shared: Arc<Shared>,
+        _ctx: Arc<dyn GuiContext>,
+        slot: &px::Slot,
+    ) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
-        let size = ((view::W as f32 * scale).round() as u32, (view::H as f32 * scale).round() as u32);
+        let size = (
+            (view::W as f32 * scale).round() as u32,
+            (view::H as f32 * scale).round() as u32,
+        );
         let wake = slot.clone();
-        let link = Peer::register(parent as u64, vec![PageIcon::Plugin], (view::W, view::H), move || px::notify(&wake));
+        let link = Peer::register(
+            parent as u64,
+            vec![PageIcon::Plugin],
+            (view::W, view::H),
+            move || px::notify(&wake),
+        );
         let peer = link.clone();
         let thread = px::spawn(parent, size, slot, move |win| {
             let Ok(canvas) = Canvas::new(size.0, size.1, scale) else {
@@ -1026,7 +1170,8 @@ mod gui {
     impl Ed {
         fn run(mut self) {
             #[cfg(target_os = "macos")]
-            self.win.set_tick(std::time::Duration::from_millis(u64::from(super::TIMER_MS)));
+            self.win
+                .set_tick(std::time::Duration::from_millis(u64::from(super::TIMER_MS)));
             while let Some(input) = self.win.next() {
                 match input {
                     Input::Expose => self.dirty = true,
@@ -1039,15 +1184,21 @@ mod gui {
                     }
                     Input::Down { x, y, btn: b, dbl } => {
                         let (x, y) = (x / self.scale, y / self.scale);
-                        let acts = self.logic.down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
+                        let acts =
+                            self.logic
+                                .down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
                         self.act(acts);
                     }
                     Input::Move { x, y } => {
-                        let acts = self.logic.moved(x / self.scale, y / self.scale, self.mods());
+                        let acts = self
+                            .logic
+                            .moved(x / self.scale, y / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Delta { dx, dy } => {
-                        let acts = self.logic.delta(dx / self.scale, dy / self.scale, self.mods());
+                        let acts = self
+                            .logic
+                            .delta(dx / self.scale, dy / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Up { .. } => {
@@ -1062,7 +1213,9 @@ mod gui {
                         }
                     }
                     Input::Wheel { x, y, notches } => {
-                        let acts = self.logic.wheel(x / self.scale, y / self.scale, notches, self.mods());
+                        let acts =
+                            self.logic
+                                .wheel(x / self.scale, y / self.scale, notches, self.mods());
                         self.act(acts);
                     }
                     Input::Key { .. } | Input::Drop { .. } => {}
@@ -1077,7 +1230,8 @@ mod gui {
         }
 
         fn screen(&self, x: f32, y: f32) -> (i32, i32) {
-            self.win.to_root((x * self.scale) as i32, (y * self.scale) as i32)
+            self.win
+                .to_root((x * self.scale) as i32, (y * self.scale) as i32)
         }
 
         fn poll(&mut self) {
@@ -1091,7 +1245,12 @@ mod gui {
             #[cfg(all(target_os = "macos", not(feature = "embed")))]
             crate::float::ensure(&self.logic.params, &self.logic.shared, &self.win);
             #[cfg(all(target_os = "linux", not(feature = "embed")))]
-            crate::float::ensure(&self.logic.params, &self.logic.shared, self.scale, self.win.win);
+            crate::float::ensure(
+                &self.logic.params,
+                &self.logic.shared,
+                self.scale,
+                self.win.win,
+            );
             if self.logic.hint != self.last_hint {
                 self.last_hint.clone_from(&self.logic.hint);
                 self.link.set_hint(&self.logic.hint);
@@ -1150,7 +1309,11 @@ mod tests {
     }
 
     fn centre(l: &Logic, c: Ctl) -> (f32, f32) {
-        let r = view::layout(&l.st).into_iter().find(|(k, _)| *k == c).unwrap().1;
+        let r = view::layout(&l.st)
+            .into_iter()
+            .find(|(k, _)| *k == c)
+            .unwrap()
+            .1;
         (r.cx(), r.cy())
     }
 
@@ -1168,7 +1331,11 @@ mod tests {
         l.up(Btn::Left);
         assert!(l.take_edit());
         assert!(!l.take_edit(), "once");
-        assert!((saved(&l).fade - NEVER / 2).abs() <= 1, "{}", saved(&l).fade);
+        assert!(
+            (saved(&l).fade - NEVER / 2).abs() <= 1,
+            "{}",
+            saved(&l).fade
+        );
         l.wheel(x, y, 1.0, Mods::default());
         assert!(l.take_edit(), "a wheel notch");
         assert!(saved(&l).fade > NEVER / 2);
@@ -1196,7 +1363,10 @@ mod tests {
     #[test]
     fn the_colour_menu_picks_what_the_colour_knobs_edit() {
         let mut l = logic();
-        let cmd = l.menu(&MenuReq::Target).find("Spectrum gradient color 3").unwrap();
+        let cmd = l
+            .menu(&MenuReq::Target)
+            .find("Spectrum gradient color 3")
+            .unwrap();
         l.pick(&MenuReq::Target, cmd, 0.0, 0.0);
         let (x, y) = centre(&l, Ctl::Light);
         l.wheel(x, y, -2.0, Mods::default());
@@ -1270,7 +1440,11 @@ mod tests {
         assert_eq!(out[2], 0x8000_0000, "half black");
         assert_eq!(out[3], 0xffff_0000, "opaque");
         let a = out[4] >> 24;
-        assert!([16, 8, 0].iter().all(|s| (out[4] >> s) & 0xff <= a), "colours stay premultiplied: {:08x}", out[4]);
+        assert!(
+            [16, 8, 0].iter().all(|s| (out[4] >> s) & 0xff <= a),
+            "colours stay premultiplied: {:08x}",
+            out[4]
+        );
     }
 
     /// The floating display's frame: clear where the display paints nothing, the picture's colours where it does, with
@@ -1283,23 +1457,38 @@ mod tests {
         l.st.mode = Mode::Oscilloscope;
         l.st.title.clear();
         l.commit();
-        let (mut c, area, mut buffers) = (os_ui::Canvas::new(200, 100, 1.0).unwrap(), os_ui::Rect::new(0.0, 0.0, 200.0, 100.0), SeeThrough::default());
+        let (mut c, area, mut buffers) = (
+            os_ui::Canvas::new(200, 100, 1.0).unwrap(),
+            os_ui::Rect::new(0.0, 0.0, 200.0, 100.0),
+            SeeThrough::default(),
+        );
         let mut frame = vec![0u32; 200 * 100];
         l.st.solid = false;
         l.paint_see_through(&mut c, area, &mut buffers, &mut frame);
         assert_eq!(frame[0], 0, "a corner is clear with Solid off");
         l.st.solid = true;
         l.paint_see_through(&mut c, area, &mut buffers, &mut frame);
-        assert_eq!(frame[0] >> 24, 1, "with Solid on it holds the all but invisible fill");
+        assert_eq!(
+            frame[0] >> 24,
+            1,
+            "with Solid on it holds the all but invisible fill"
+        );
         l.st.background = true;
         l.paint_see_through(&mut c, area, &mut buffers, &mut frame);
         // The glass is translucent itself: it lets some of the desktop through, but far more paint than Solid's fill.
-        assert!(frame[100 * 50 + 100] >> 24 > 100, "the background shows: {:08x}", frame[100 * 50 + 100]);
+        assert!(
+            frame[100 * 50 + 100] >> 24 > 100,
+            "the background shows: {:08x}",
+            frame[100 * 50 + 100]
+        );
     }
 
     fn render(l: &mut Logic, path: &std::path::Path) {
         let scale = 2.0;
-        let (w, h) = ((view::W as f32 * scale) as u32, (view::H as f32 * scale) as u32);
+        let (w, h) = (
+            (view::W as f32 * scale) as u32,
+            (view::H as f32 * scale) as u32,
+        );
         let mut c = os_ui::Canvas::new(w, h, scale).unwrap();
         l.paint(&mut c);
         let mut buf = vec![0u32; (w * h) as usize];
@@ -1320,7 +1509,8 @@ mod tests {
             return;
         };
         let dir = std::path::PathBuf::from(dir);
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/os-app/factory-presets/Lemon Drop");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/os-app/factory-presets/Lemon Drop");
         let mut walk = vec![root.clone()];
         let rate = 44100.0f32;
         while let Some(d) = walk.pop() {
@@ -1343,15 +1533,22 @@ mod tests {
                             let t = (block * 1323 + i) as f32 / rate;
                             let s = |f: f32| (2.0 * std::f32::consts::PI * f * t).sin();
                             match mode {
-                                Mode::Vectorscope => (0.4 * s(220.0) + 0.1 * s(330.0), 0.4 * (2.0 * std::f32::consts::PI * 220.0 * t).cos()),
+                                Mode::Vectorscope => (
+                                    0.4 * s(220.0) + 0.1 * s(330.0),
+                                    0.4 * (2.0 * std::f32::consts::PI * 220.0 * t).cos(),
+                                ),
                                 Mode::Spectrum => {
                                     let n = ((block * 1323 + i) as f32 * 12.9898).sin() * 43758.547;
                                     let noise = (n - n.floor() - 0.5) * 0.2;
-                                    let v = 0.3 * s(110.0) + 0.15 * s(880.0) + 0.08 * s(3520.0) + noise;
+                                    let v =
+                                        0.3 * s(110.0) + 0.15 * s(880.0) + 0.08 * s(3520.0) + noise;
                                     (v, v)
                                 }
                                 Mode::Meter => (0.45 * s(220.0), 0.3 * s(220.0)),
-                                Mode::Oscilloscope => (0.35 * s(220.0) + 0.12 * s(660.0), 0.35 * s(220.0) + 0.12 * s(660.0)),
+                                Mode::Oscilloscope => (
+                                    0.35 * s(220.0) + 0.12 * s(660.0),
+                                    0.35 * s(220.0) + 0.12 * s(660.0),
+                                ),
                             }
                         })
                         .unzip();
@@ -1378,24 +1575,35 @@ mod tests {
             let s = |f: f32| (2.0 * std::f32::consts::PI * f * t).sin();
             match k {
                 0 => (0.5 * s(440.0), 0.5 * s(440.0)),
-                1 => (0.4 * s(110.0) + 0.2 * s(1760.0), 0.4 * s(110.0) - 0.15 * s(2637.0)),
-                2 => (0.6 * s(220.0), 0.6 * (2.0 * std::f32::consts::PI * 220.0 * t).cos()),
+                1 => (
+                    0.4 * s(110.0) + 0.2 * s(1760.0),
+                    0.4 * s(110.0) - 0.15 * s(2637.0),
+                ),
+                2 => (
+                    0.6 * s(220.0),
+                    0.6 * (2.0 * std::f32::consts::PI * 220.0 * t).cos(),
+                ),
                 _ => {
                     let f = 20.0 * 1000f32.powf((t / 3.0).min(1.0));
-                    let ph = 2.0 * std::f32::consts::PI * 20.0 * 3.0 / 1000f32.ln() * (1000f32.powf((t / 3.0).min(1.0)) - 1.0);
+                    let ph = 2.0 * std::f32::consts::PI * 20.0 * 3.0 / 1000f32.ln()
+                        * (1000f32.powf((t / 3.0).min(1.0)) - 1.0);
                     let _ = f;
                     (0.5 * ph.sin(), 0.5 * ph.sin())
                 }
             }
         };
-        for (name, mode, k) in
-            [("scope", Mode::Oscilloscope, 0), ("spectrum", Mode::Spectrum, 3), ("meter", Mode::Meter, 1), ("vector", Mode::Vectorscope, 2)]
-        {
+        for (name, mode, k) in [
+            ("scope", Mode::Oscilloscope, 0),
+            ("spectrum", Mode::Spectrum, 3),
+            ("meter", Mode::Meter, 1),
+            ("vector", Mode::Vectorscope, 2),
+        ] {
             let mut l = logic();
             l.st.mode = mode;
             l.commit();
             for block in 0..100 {
-                let (a, b): (Vec<f32>, Vec<f32>) = (0..1323).map(|i| sig(k, block * 1323 + i)).unzip();
+                let (a, b): (Vec<f32>, Vec<f32>) =
+                    (0..1323).map(|i| sig(k, block * 1323 + i)).unzip();
                 l.an.push(&l.st.clone(), &a, &b, TICK);
             }
             render(&mut l, &dir.join(format!("drop_{name}.png")));

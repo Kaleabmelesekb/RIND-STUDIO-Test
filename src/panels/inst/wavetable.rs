@@ -14,11 +14,7 @@ pub fn panel() -> Option<Panel> {
             v_slider(16000, "Level").p(12),
         ])
         .show(Show::Tab(0)),
-        hstack([
-            v_slider(21000, "Rate").p(6),
-            v_slider(22000, "Depth").p(7),
-        ])
-        .show(Show::Tab(1)),
+        hstack([v_slider(21000, "Rate").p(6), v_slider(22000, "Depth").p(7)]).show(Show::Tab(1)),
         hstack([
             v_slider(31000, "Attack").p(8),
             v_slider(32000, "Decay").p(9),

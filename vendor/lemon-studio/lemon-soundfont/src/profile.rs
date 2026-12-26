@@ -29,7 +29,11 @@ pub enum CutoffSetting {
 }
 
 pub fn db_to_gain(db: f32) -> f32 {
-    if db <= -150.0 { 0.0 } else { 10f32.powf(db / 20.0) }
+    if db <= -150.0 {
+        0.0
+    } else {
+        10f32.powf(db / 20.0)
+    }
 }
 
 /// Piecewise-linear lookup in a sorted (x, y) table, held at the ends.
@@ -93,7 +97,11 @@ impl Mode {
         match self {
             // Measured to 600 cB (−48 dB); silent at 720.
             Mode::Classic => {
-                if cb > 660.0 { 0.0 } else { db_to_gain(-lerp_table(&CLASSIC_SUS_DB, cb)) }
+                if cb > 660.0 {
+                    0.0
+                } else {
+                    db_to_gain(-lerp_table(&CLASSIC_SUS_DB, cb))
+                }
             }
             // Measured to 720 cB (−70 dB), about 0.096 dB per cB; silent at 900.
             Mode::Modern => {
@@ -114,7 +122,10 @@ impl Mode {
             Mode::Modern => &MODERN_PAN_DB,
         };
         let p = pan.clamp(-500.0, 500.0);
-        let k = t.windows(2).position(|w| p <= w[1].0).unwrap_or(t.len() - 2);
+        let k = t
+            .windows(2)
+            .position(|w| p <= w[1].0)
+            .unwrap_or(t.len() - 2);
         let (a, b) = (t[k], t[k + 1]);
         let f = (p - a.0) / (b.0 - a.0);
         let side = |x: f32, y: f32| {
@@ -133,7 +144,13 @@ impl Mode {
                 if s <= 0.0 {
                     return 0.0;
                 }
-                const T: [(f32, f32); 5] = [(1.0, -60.0), (32.0, -23.04), (64.0, -12.29), (96.0, -5.18), (127.0, 0.0)];
+                const T: [(f32, f32); 5] = [
+                    (1.0, -60.0),
+                    (32.0, -23.04),
+                    (64.0, -12.29),
+                    (96.0, -5.18),
+                    (127.0, 0.0),
+                ];
                 db_to_gain(lerp_table(&T, s))
             }
         }
@@ -154,7 +171,14 @@ impl Mode {
         let s = s.clamp(0, 127) as f32;
         match self {
             Mode::Classic => {
-                const T: [(f32, f32); 6] = [(0.0, 0.0), (16.0, 1.337), (32.0, 2.660), (64.0, 5.319), (96.0, 7.812), (127.0, 10.417)];
+                const T: [(f32, f32); 6] = [
+                    (0.0, 0.0),
+                    (16.0, 1.337),
+                    (32.0, 2.660),
+                    (64.0, 5.319),
+                    (96.0, 7.812),
+                    (127.0, 10.417),
+                ];
                 f64::from(lerp_table(&T, s))
             }
             Mode::Modern => f64::from(s) * 0.08403,
@@ -168,10 +192,27 @@ impl Mode {
         match self {
             Mode::Classic => {
                 const T: [(f32, f32); 15] = [
-                    (0.0, 189.0), (8.0, 781.0), (16.0, 1427.0), (24.0, 2110.0), (32.0, 2830.0), (40.0, 3555.0), (48.0, 4323.0), (56.0, 5171.0),
-                    (64.0, 6087.0), (72.0, 7048.0), (80.0, 8161.0), (88.0, 9606.0), (96.0, 11873.0), (104.0, 16448.0), (112.0, 22050.0),
+                    (0.0, 189.0),
+                    (8.0, 781.0),
+                    (16.0, 1427.0),
+                    (24.0, 2110.0),
+                    (32.0, 2830.0),
+                    (40.0, 3555.0),
+                    (48.0, 4323.0),
+                    (56.0, 5171.0),
+                    (64.0, 6087.0),
+                    (72.0, 7048.0),
+                    (80.0, 8161.0),
+                    (88.0, 9606.0),
+                    (96.0, 11873.0),
+                    (104.0, 16448.0),
+                    (112.0, 22050.0),
                 ];
-                if c >= 112.0 { CutoffSetting::Open } else { CutoffSetting::Hz(f64::from(lerp_table(&T, c))) }
+                if c >= 112.0 {
+                    CutoffSetting::Open
+                } else {
+                    CutoffSetting::Hz(f64::from(lerp_table(&T, c)))
+                }
             }
             Mode::Modern => CutoffSetting::Cents(1500.0 + 12000.0 * f64::from(c) / 127.0),
         }
@@ -183,7 +224,14 @@ impl Mode {
             // Always a little resonant; held at 14.8 dB.
             Mode::Classic => (q / 10.0).max(1.1).min(14.8),
             Mode::Modern => {
-                const T: [(f32, f32); 6] = [(0.0, 0.0), (60.0, 3.6), (120.0, 9.1), (240.0, 20.3), (480.0, 34.6), (960.0, 46.4)];
+                const T: [(f32, f32); 6] = [
+                    (0.0, 0.0),
+                    (60.0, 3.6),
+                    (120.0, 9.1),
+                    (240.0, 20.3),
+                    (480.0, 34.6),
+                    (960.0, 46.4),
+                ];
                 f64::from(lerp_table(&T, q as f32))
             }
         }
@@ -221,14 +269,22 @@ mod tests {
             assert!((m.velocity_gain(127.0) - 1.0).abs() < 1e-6);
             assert_eq!(m.velocity_gain(0.0), 0.0);
             let (l, r) = m.pan_gains(0.0);
-            assert!((l - 1.0).abs() < 0.02 && (r - 1.0).abs() < 0.02, "{m:?} centre {l} {r}");
+            assert!(
+                (l - 1.0).abs() < 0.02 && (r - 1.0).abs() < 0.02,
+                "{m:?} centre {l} {r}"
+            );
         }
         let db = |g: f32| 20.0 * g.log10();
         assert!((db(Mode::Classic.velocity_gain(64.0)) + 14.81).abs() < 0.05);
         assert!((db(Mode::Modern.velocity_gain(64.0)) + 10.40).abs() < 0.05);
         assert!((db(Mode::Classic.attenuation_gain(120.0)) + 4.38).abs() < 0.05);
         assert!((db(Mode::Modern.attenuation_gain(120.0)) + 4.80).abs() < 0.01);
-        assert!((db(Mode::Classic.attenuation_gain(1440.0)) - db(Mode::Classic.attenuation_gain(960.0))).abs() < 1e-4);
+        assert!(
+            (db(Mode::Classic.attenuation_gain(1440.0))
+                - db(Mode::Classic.attenuation_gain(960.0)))
+            .abs()
+                < 1e-4
+        );
         assert!((db(Mode::Classic.sustain_gain(480.0)) + 36.09).abs() < 0.1);
         assert!((db(Mode::Modern.sustain_gain(480.0)) + 46.08).abs() < 0.1);
         assert_eq!(Mode::Classic.sustain_gain(720.0), 0.0);

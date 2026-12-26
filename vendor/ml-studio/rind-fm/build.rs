@@ -7,8 +7,20 @@ fn main() {
         return;
     }
     let files = [
-        "dx7note.cc", "env.cc", "exp2.cc", "fm_core.cc", "fm_op_kernel.cc", "freqlut.cc", "lfo.cc", "pitchenv.cc",
-        "porta.cpp", "rdx.cc", "sin.cc", "tuning.cc", "EngineMkI.cpp", "EngineOpl.cpp",
+        "dx7note.cc",
+        "env.cc",
+        "exp2.cc",
+        "fm_core.cc",
+        "fm_op_kernel.cc",
+        "freqlut.cc",
+        "lfo.cc",
+        "pitchenv.cc",
+        "porta.cpp",
+        "rdx.cc",
+        "sin.cc",
+        "tuning.cc",
+        "EngineMkI.cpp",
+        "EngineOpl.cpp",
     ];
     let mut build = cc::Build::new();
     build

@@ -44,14 +44,22 @@ pub struct StateBytes(pub Vec<u8>);
 
 impl serde::Serialize for StateBytes {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&self.0.iter().map(|x| format!("{x:02x}")).collect::<String>())
+        s.serialize_str(
+            &self
+                .0
+                .iter()
+                .map(|x| format!("{x:02x}"))
+                .collect::<String>(),
+        )
     }
 }
 
 impl<'de> serde::Deserialize<'de> for StateBytes {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let text = <String as serde::Deserialize>::deserialize(d)?;
-        from_hex(&text).map(StateBytes).ok_or_else(|| serde::de::Error::custom("not a hex string"))
+        from_hex(&text)
+            .map(StateBytes)
+            .ok_or_else(|| serde::de::Error::custom("not a hex string"))
     }
 }
 
@@ -60,7 +68,9 @@ fn from_hex(t: &str) -> Option<Vec<u8>> {
     if t.len() % 2 != 0 {
         return None;
     }
-    t.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
+    t.chunks(2)
+        .map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
+        .collect()
 }
 
 /// The persisted field holding the state.
@@ -85,7 +95,10 @@ pub fn fl_from_plugin_state(blob: &[u8]) -> Option<Vec<u8>> {
 
 /// The state a stored blob stands for: a new Lemon Drop's for none, or for one that does not read.
 pub fn state_of(bytes: &[u8]) -> State {
-    (!bytes.is_empty()).then(|| State::from_bytes(bytes)).flatten().unwrap_or_else(State::lemon_default)
+    (!bytes.is_empty())
+        .then(|| State::from_bytes(bytes))
+        .flatten()
+        .unwrap_or_else(State::lemon_default)
 }
 
 /// Samples kept for the editor (per channel): enough for the largest analysis (8192 bands) and the longest block.
@@ -131,7 +144,12 @@ pub struct Shared {
 impl Default for Shared {
     fn default() -> Self {
         Shared {
-            scope: Mutex::new(Scope { l: vec![0.0; SCOPE_LEN], r: vec![0.0; SCOPE_LEN], pos: 0, written: 0 }),
+            scope: Mutex::new(Scope {
+                l: vec![0.0; SCOPE_LEN],
+                r: vec![0.0; SCOPE_LEN],
+                pos: 0,
+                written: 0,
+            }),
             rate: AtomicU32::new(44100),
             viewers: AtomicUsize::new(0),
             float: AtomicIsize::new(0),
@@ -192,7 +210,11 @@ impl DropParams {
     /// The state as it stands, with its version.
     pub fn current(&self) -> (u64, State) {
         let v = self.state_version.load(Ordering::Acquire);
-        let st = self.state.read().map(|b| state_of(&b.0)).unwrap_or_default();
+        let st = self
+            .state
+            .read()
+            .map(|b| state_of(&b.0))
+            .unwrap_or_default();
         (v, st)
     }
 }
@@ -233,8 +255,11 @@ impl Plugin for LemonDrop {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] =
-        &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() }];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
+        main_input_channels: NonZeroU32::new(2),
+        main_output_channels: NonZeroU32::new(2),
+        ..AudioIOLayout::const_default()
+    }];
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
     type SysExMessage = ();
@@ -245,20 +270,39 @@ impl Plugin for LemonDrop {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(editor::DropEditor::new(self.params.clone(), self.shared.clone())))
+        Some(Box::new(editor::DropEditor::new(
+            self.params.clone(),
+            self.shared.clone(),
+        )))
     }
 
-    fn initialize(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl InitContext<Self>) -> bool {
-        self.shared.rate.store(config.sample_rate.round().max(1.0) as u32, Ordering::Relaxed);
+    fn initialize(
+        &mut self,
+        _layout: &AudioIOLayout,
+        config: &BufferConfig,
+        _ctx: &mut impl InitContext<Self>,
+    ) -> bool {
+        self.shared.rate.store(
+            config.sample_rate.round().max(1.0) as u32,
+            Ordering::Relaxed,
+        );
         // nih-plug initializes the plugin again after the host loads a state: the editor reads it again too.
         self.params.state_version.fetch_add(1, Ordering::AcqRel);
         true
     }
 
-    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
+    fn process(
+        &mut self,
+        buffer: &mut Buffer,
+        _aux: &mut AuxiliaryBuffers,
+        _ctx: &mut impl ProcessContext<Self>,
+    ) -> ProcessStatus {
         let len = buffer.samples();
         let out = buffer.as_slice();
-        if out.len() >= 2 && self.shared.viewers.load(Ordering::Relaxed) > 0 && !self.params.hold.value() {
+        if out.len() >= 2
+            && self.shared.viewers.load(Ordering::Relaxed) > 0
+            && !self.params.hold.value()
+        {
             self.feed(&out[0][..len], &out[1][..len]);
         }
         ProcessStatus::Normal
@@ -270,12 +314,17 @@ impl ClapPlugin for LemonDrop {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Lemon Studio's audio visualizer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[
+        ClapFeature::AudioEffect,
+        ClapFeature::Analyzer,
+        ClapFeature::Stereo,
+    ];
 }
 
 impl Vst3Plugin for LemonDrop {
     const VST3_CLASS_ID: [u8; 16] = *b"LemonStudioDrops";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
+        &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
 
 // Built as a plugin module: the C entry points hosts look for. Linked into Lemon Studio (`linked` feature): only the
@@ -317,7 +366,8 @@ mod tests {
     /// the plugin's saved state with a version 9 state that reads and writes back as it is; Default is a new Lemon Drop.
     #[test]
     fn factory_presets_hold_readable_states() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/os-app/factory-presets/Lemon Drop");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/os-app/factory-presets/Lemon Drop");
         let (mut n, mut walk) = (0, vec![root.clone()]);
         while let Some(d) = walk.pop() {
             for e in std::fs::read_dir(&d).unwrap() {
@@ -330,8 +380,13 @@ mod tests {
                 let mut part = b.splitn(3, |&c| c == b'\n');
                 assert_eq!(part.next(), Some(&b"OSPRESET 1"[..]), "{p:?}");
                 let head = std::str::from_utf8(part.next().unwrap()).unwrap();
-                assert!(head.starts_with("plugin=Lemon Drop\tid=clap:org.openstudio.lemon-drop\t") && !head.contains("body="), "{p:?}");
-                let fl = fl_from_plugin_state(part.next().unwrap()).unwrap_or_else(|| panic!("{p:?}"));
+                assert!(
+                    head.starts_with("plugin=Lemon Drop\tid=clap:org.openstudio.lemon-drop\t")
+                        && !head.contains("body="),
+                    "{p:?}"
+                );
+                let fl =
+                    fl_from_plugin_state(part.next().unwrap()).unwrap_or_else(|| panic!("{p:?}"));
                 let st = State::from_bytes(&fl).unwrap_or_else(|| panic!("{p:?}"));
                 assert_eq!(st.to_bytes(), fl, "{p:?}");
                 if p == root.join("Default.ospreset") {

@@ -37,7 +37,8 @@ impl<'a> Reader<'a> {
     }
     fn string(&mut self) -> Option<String> {
         let n = usize::from(self.u8()?);
-        self.take(n).map(|s| String::from_utf8_lossy(s).into_owned())
+        self.take(n)
+            .map(|s| String::from_utf8_lossy(s).into_owned())
     }
 }
 
@@ -45,21 +46,38 @@ fn parse(b: &[u8]) -> Option<Bank> {
     let mut r = Reader { b, at: 0 };
     let (params, cats, authors, count) = (r.u16()?, r.u16()?, r.u16()?, r.u16()?);
     let categories = (0..cats).map(|_| r.string()).collect::<Option<Vec<_>>>()?;
-    let authors = (0..authors).map(|_| r.string()).collect::<Option<Vec<_>>>()?;
+    let authors = (0..authors)
+        .map(|_| r.string())
+        .collect::<Option<Vec<_>>>()?;
     let mut presets = Vec::with_capacity(usize::from(count));
     for _ in 0..count {
         let category = usize::from(r.u8()?);
         let author = usize::from(r.u8()?);
         let name = r.string()?;
         let values = (0..params).map(|_| r.u16()).collect::<Option<Vec<_>>>()?;
-        presets.push(Preset { category, author, name, values });
+        presets.push(Preset {
+            category,
+            author,
+            name,
+            values,
+        });
     }
-    Some(Bank { categories, authors, presets })
+    Some(Bank {
+        categories,
+        authors,
+        presets,
+    })
 }
 
 pub fn bank() -> &'static Bank {
     static BANK: OnceLock<Bank> = OnceLock::new();
-    BANK.get_or_init(|| parse(BIN).unwrap_or(Bank { categories: Vec::new(), authors: Vec::new(), presets: Vec::new() }))
+    BANK.get_or_init(|| {
+        parse(BIN).unwrap_or(Bank {
+            categories: Vec::new(),
+            authors: Vec::new(),
+            presets: Vec::new(),
+        })
+    })
 }
 
 #[cfg(test)]

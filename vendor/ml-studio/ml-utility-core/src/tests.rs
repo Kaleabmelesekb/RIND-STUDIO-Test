@@ -50,10 +50,20 @@ fn riser_matches_pinned_upstream_cpp_reference() {
         let mut dsp = riser::BuildUp::default();
         dsp.prepare(rate, &p);
         for block in 0..240 {
-            let amount = match block { 0..8 => 0, 8..48 => 25, 48..96 => 100, 96..128 => 40, _ => 0 };
+            let amount = match block {
+                0..8 => 0,
+                8..48 => 25,
+                48..96 => 100,
+                96..128 => 40,
+                _ => 0,
+            };
             set(&p, 0, amount);
-            let mut l = std::array::from_fn::<_, 512, _>(|i| (((block * 512 + i) % 97) as i32 - 48) as f32 / 256.);
-            let mut r = std::array::from_fn::<_, 512, _>(|i| (((block * 512 + i) % 73) as i32 - 36) as f32 / 384.);
+            let mut l = std::array::from_fn::<_, 512, _>(|i| {
+                (((block * 512 + i) % 97) as i32 - 48) as f32 / 256.
+            });
+            let mut r = std::array::from_fn::<_, 512, _>(|i| {
+                (((block * 512 + i) % 73) as i32 - 36) as f32 / 384.
+            });
             no_alloc(|| dsp.audio(&mut l, &mut r, &p));
             for i in [0, 71, 255, 511] {
                 let line = lines.next().unwrap();
@@ -117,7 +127,10 @@ fn riser_editor_drag_typed_reset_and_render() {
         let mut canvas = Canvas::new((560. * scale) as u32, (270. * scale) as u32, scale).unwrap();
         logic.paint(&mut canvas, &os_theme::Palette::default());
         assert!(logic.hits.iter().any(|h| h.t.id() == "intensity"));
-        canvas.pixmap.save_png(output.join(format!("ML Riser {scale}.png"))).unwrap();
+        canvas
+            .pixmap
+            .save_png(output.join(format!("ML Riser {scale}.png")))
+            .unwrap();
     }
     logic.down(111., 106., Btn::Left, Mods::default(), false);
     logic.delta(0., -50., Mods::default());

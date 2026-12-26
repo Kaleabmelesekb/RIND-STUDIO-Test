@@ -75,9 +75,16 @@ fn on_screen(r: [i32; 4], monitors: &[[i32; 4]], near: Option<[i32; 4]>) -> [i32
     if monitors.iter().any(|&m| overlaps(r, m)) {
         return r;
     }
-    let m = near.and_then(|n| monitors.iter().find(|&&m| overlaps(n, m))).or(monitors.first());
+    let m = near
+        .and_then(|n| monitors.iter().find(|&&m| overlaps(n, m)))
+        .or(monitors.first());
     let Some(m) = m else { return r };
-    [m[0] + (m[2] - r[2]).max(0) / 2, m[1] + (m[3] - r[3]).max(0) / 2, r[2], r[3]]
+    [
+        m[0] + (m[2] - r[2]).max(0) / 2,
+        m[1] + (m[3] - r[3]).max(0) / 2,
+        r[2],
+        r[3],
+    ]
 }
 
 fn open(params: Arc<DropParams>, shared: Arc<Shared>, scale: f32, editor: u32) -> bool {
@@ -264,7 +271,8 @@ impl Float {
 
     fn resized(&mut self, r: [i32; 4]) {
         if (r[2], r[3]) != (self.at[2], self.at[3]) {
-            self.canvas.resize(r[2].max(1) as u32, r[3].max(1) as u32, self.scale);
+            self.canvas
+                .resize(r[2].max(1) as u32, r[3].max(1) as u32, self.scale);
         }
         self.at = r;
     }
@@ -274,7 +282,8 @@ impl Float {
         let (w, h) = (self.at[2].max(1), self.at[3].max(1));
         let area = Rect::new(0.0, 0.0, w as f32 / self.scale, h as f32 / self.scale);
         self.frame.resize((w * h) as usize, 0);
-        self.logic.paint_see_through(&mut self.canvas, area, &mut self.buffers, &mut self.frame);
+        self.logic
+            .paint_see_through(&mut self.canvas, area, &mut self.buffers, &mut self.frame);
         self.win.blit(&self.frame, w as u32, h as u32);
     }
 }
@@ -299,8 +308,20 @@ mod tests {
     #[test]
     fn a_rectangle_off_every_monitor_moves_to_the_middle_of_the_hosts() {
         let monitors = [[0, 0, 1920, 1080], [1920, 0, 1000, 800]];
-        assert_eq!(on_screen([100, 100, 200, 100], &monitors, None), [100, 100, 200, 100], "on a monitor: left alone");
-        assert_eq!(on_screen([1486, 1166, 59, 59], &monitors, None), [930, 510, 59, 59], "the first monitor");
-        assert_eq!(on_screen([5000, 5000, 200, 100], &monitors, Some([2000, 10, 50, 50])), [2320, 350, 200, 100], "the host's");
+        assert_eq!(
+            on_screen([100, 100, 200, 100], &monitors, None),
+            [100, 100, 200, 100],
+            "on a monitor: left alone"
+        );
+        assert_eq!(
+            on_screen([1486, 1166, 59, 59], &monitors, None),
+            [930, 510, 59, 59],
+            "the first monitor"
+        );
+        assert_eq!(
+            on_screen([5000, 5000, 200, 100], &monitors, Some([2000, 10, 50, 50])),
+            [2320, 350, 200, 100],
+            "the host's"
+        );
     }
 }

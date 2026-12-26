@@ -12,8 +12,8 @@ use ml_small_fx::view::{Hit, Model, Target, ViewState};
 use nih_plug::prelude::GuiContext;
 use os_plugkit::vals::Vals;
 use os_theme::design::lemon as brand;
-use os_ui::kit::lemon::{self, plug};
 use os_ui::kit::State;
+use os_ui::kit::lemon::{self, plug};
 use os_ui::{Canvas, Color, Font, Rect};
 
 use crate::import::{self, Imported};
@@ -91,11 +91,19 @@ fn info(params: &FxParams) -> Option<usize> {
 
 /// Whether a setting is not what the patch's `values` have.
 fn differs(m: &dyn Model, values: &[u16]) -> bool {
-    values.iter().enumerate().take(COUNT).any(|(k, &v)| m.plain(IDS[k]).round() as i32 != i32::from(v))
+    values
+        .iter()
+        .enumerate()
+        .take(COUNT)
+        .any(|(k, &v)| m.plain(IDS[k]).round() as i32 != i32::from(v))
 }
 
 fn trim(s: &str, n: usize) -> String {
-    if s.chars().count() <= n { s.to_string() } else { s.chars().take(n - 1).collect::<String>() + "…" }
+    if s.chars().count() <= n {
+        s.to_string()
+    } else {
+        s.chars().take(n - 1).collect::<String>() + "…"
+    }
 }
 
 impl Panel {
@@ -112,7 +120,10 @@ impl Panel {
             note: None,
             ctx: None,
         };
-        Arc::new(Panel { params, st: Mutex::new(st) })
+        Arc::new(Panel {
+            params,
+            st: Mutex::new(st),
+        })
     }
 
     fn set_info(&self, index: Option<usize>) {
@@ -133,7 +144,9 @@ impl Panel {
     }
 
     fn load(&self, index: usize, ctx: Option<&Arc<dyn GuiContext>>) {
-        let Some(p) = presets::bank().presets.get(index) else { return };
+        let Some(p) = presets::bank().presets.get(index) else {
+            return;
+        };
         self.load_values(&p.values, ctx);
         self.set_info(Some(index));
         if let Ok(mut st) = self.st.lock() {
@@ -178,7 +191,9 @@ impl Panel {
             return (0..user).collect();
         }
         let b = presets::bank();
-        (0..b.presets.len()).filter(|&i| category == 0 || b.presets[i].category + 1 == category).collect()
+        (0..b.presets.len())
+            .filter(|&i| category == 0 || b.presets[i].category + 1 == category)
+            .collect()
     }
 }
 
@@ -191,7 +206,9 @@ impl Extension for Panel {
 
     /// An OB-Xd or OB-Xf patch or bank: its patches join the `IMPORTED` list, and a single one loads.
     fn file_dropped(&self, path: &Path) {
-        let result = std::fs::read(path).map_err(|_| "CAN'T READ THE FILE").and_then(|b| import::parse(&b));
+        let result = std::fs::read(path)
+            .map_err(|_| "CAN'T READ THE FILE")
+            .and_then(|b| import::parse(&b));
         let load = {
             let Ok(mut st) = self.st.lock() else { return };
             match result {
@@ -223,20 +240,31 @@ impl Extension for Panel {
     }
 
     fn take_dialog(&self) -> bool {
-        self.st.lock().map(|mut st| std::mem::take(&mut st.dialog)).unwrap_or(false)
+        self.st
+            .lock()
+            .map(|mut st| std::mem::take(&mut st.dialog))
+            .unwrap_or(false)
     }
 
     fn dialog_filter(&self) -> (&'static str, &'static str, &'static [&'static str]) {
-        ("Open an OB-Xd or OB-Xf patch", "OB-Xd and OB-Xf patches and banks", &["fxp", "fxb"])
+        (
+            "Open an OB-Xd or OB-Xf patch",
+            "OB-Xd and OB-Xf patches and banks",
+            &["fxp", "fxb"],
+        )
     }
 
     fn click(&self, x: f32, y: f32, ctx: Option<&Arc<dyn GuiContext>>) -> bool {
         let act = {
-            let Ok(mut st) = self.st.lock() else { return false };
+            let Ok(mut st) = self.st.lock() else {
+                return false;
+            };
             if ctx.is_some() {
                 st.ctx = ctx.cloned();
             }
-            let Some(&(_, act)) = st.acts.iter().rev().find(|(r, _)| r.contains(x, y)) else { return false };
+            let Some(&(_, act)) = st.acts.iter().rev().find(|(r, _)| r.contains(x, y)) else {
+                return false;
+            };
             act
         };
         match act {
@@ -257,7 +285,10 @@ impl Extension for Panel {
                 }
             }
             Act::List(d) => self.with(|st| {
-                let pages = Self::shown(st.category, st.user.len()).len().div_ceil(PER_PAGE).max(1) as i32;
+                let pages = Self::shown(st.category, st.user.len())
+                    .len()
+                    .div_ceil(PER_PAGE)
+                    .max(1) as i32;
                 st.list = (st.list as i32 + d).rem_euclid(pages) as usize;
             }),
             Act::Init => self.init(ctx),
@@ -266,7 +297,13 @@ impl Extension for Panel {
         true
     }
 
-    fn render(&self, c: &mut Canvas, m: &dyn Model, state: &ViewState, _hint: &str) -> Option<Vec<Hit>> {
+    fn render(
+        &self,
+        c: &mut Canvas,
+        m: &dyn Model,
+        state: &ViewState,
+        _hint: &str,
+    ) -> Option<Vec<Hit>> {
         let bank = presets::bank();
         let (page, category, list, user_count, names, current, note) = {
             let st = self.st.lock().ok()?;
@@ -275,9 +312,23 @@ impl Extension for Panel {
             } else {
                 Vec::new()
             };
-            let current = st.loaded_user.and_then(|i| st.user.get(i).cloned().map(|p| (i, p)));
-            let note = st.note.as_ref().filter(|(_, t)| t.elapsed() < NOTE_FOR).map(|(s, _)| s.clone());
-            (st.page, st.category, st.list, st.user.len(), names, current, note)
+            let current = st
+                .loaded_user
+                .and_then(|i| st.user.get(i).cloned().map(|p| (i, p)));
+            let note = st
+                .note
+                .as_ref()
+                .filter(|(_, t)| t.elapsed() < NOTE_FOR)
+                .map(|(s, _)| s.clone());
+            (
+                st.page,
+                st.category,
+                st.list,
+                st.user.len(),
+                names,
+                current,
+                note,
+            )
         };
         let factory = info(&self.params);
         let loaded = match (factory, &current) {
@@ -291,22 +342,48 @@ impl Extension for Panel {
                 let author = bank.authors.get(p.author).map_or("", |s| s.as_str());
                 let cat = bank.categories.get(p.category).map_or("", |s| s.as_str());
                 let edited = differs(m, &p.values);
-                (p.name.clone(), format!("{}  {}{}", cat.to_uppercase(), author.to_uppercase(), if edited { "  EDITED" } else { "" }))
+                (
+                    p.name.clone(),
+                    format!(
+                        "{}  {}{}",
+                        cat.to_uppercase(),
+                        author.to_uppercase(),
+                        if edited { "  EDITED" } else { "" }
+                    ),
+                )
             }
             (None, Some((_, p))) => {
                 let edited = differs(m, &p.values);
-                (p.name.clone(), format!("FILE  {}{}", p.author.to_uppercase(), if edited { "  EDITED" } else { "" }))
+                (
+                    p.name.clone(),
+                    format!(
+                        "FILE  {}{}",
+                        p.author.to_uppercase(),
+                        if edited { "  EDITED" } else { "" }
+                    ),
+                )
             }
             (None, None) => ("INIT".to_string(), "EDITED PATCH".to_string()),
         };
         if let Some(note) = note {
             sub = note;
         }
-        let mut ui = Ui { c, m, st: state, hits: Vec::new(), acts: Vec::new() };
+        let mut ui = Ui {
+            c,
+            m,
+            st: state,
+            hits: Vec::new(),
+            acts: Vec::new(),
+        };
         ui.c.begin_frame(None);
         ui.c.clear(plug::BG);
         for (i, name) in TABS.iter().enumerate() {
-            ui.button(Rect::new(8.0 + 106.0 * i as f32, 8.0, 100.0, 28.0), name, Act::Page(i), page == i);
+            ui.button(
+                Rect::new(8.0 + 106.0 * i as f32, 8.0, 100.0, 28.0),
+                name,
+                Act::Page(i),
+                page == i,
+            );
         }
         ui.lcd(&trim(&head, 22), &trim(&sub, 40));
         ui.master();
@@ -339,11 +416,19 @@ impl Ui<'_> {
 
     fn state(&self, r: Rect, t: &Target) -> State {
         let pressed = self.st.pressed.as_ref() == Some(t);
-        State { hover: !pressed && self.hover(r), pressed, ..State::NORMAL }
+        State {
+            hover: !pressed && self.hover(r),
+            pressed,
+            ..State::NORMAL
+        }
     }
 
     fn button(&mut self, r: Rect, label: &str, act: Act, on: bool) {
-        let st = State { hover: self.hover(r), on, ..State::NORMAL };
+        let st = State {
+            hover: self.hover(r),
+            on,
+            ..State::NORMAL
+        };
         let ink = lemon::plug_button(self.c, r, 6.0, st);
         self.c.text_center(Font::new(12).bold(), r, ink, label);
         self.acts.push((r, act));
@@ -352,8 +437,24 @@ impl Ui<'_> {
     fn card(&mut self, r: Rect, heading: &str) {
         lemon::plug_panel(self.c, r);
         let w = lemon::spaced_width(self.c, LABEL, heading, 2.0);
-        lemon::spaced(self.c, LABEL, r.x + 12.0, r.y + 7.0, plug::DIM, heading, 2.0);
-        self.c.fill_rect(Rect::span(r.x + 12.0 + w + 8.0, r.right() - 10.0, r.y + 13.0, r.y + 14.0), Color::rgb(0x3c3c3c));
+        lemon::spaced(
+            self.c,
+            LABEL,
+            r.x + 12.0,
+            r.y + 7.0,
+            plug::DIM,
+            heading,
+            2.0,
+        );
+        self.c.fill_rect(
+            Rect::span(
+                r.x + 12.0 + w + 8.0,
+                r.right() - 10.0,
+                r.y + 13.0,
+                r.y + 14.0,
+            ),
+            Color::rgb(0x3c3c3c),
+        );
     }
 
     /// A dial for setting `k` with its caption over it and its value under it.
@@ -362,10 +463,30 @@ impl Ui<'_> {
         let target = Target::Knob(id.to_string());
         let hr = Rect::new(cx - r - 4.0, cy - r - 4.0, 2.0 * r + 8.0, 2.0 * r + 8.0);
         let st = self.state(hr, &target);
-        lemon::dial(self.c, cx, cy, r, 3.2, self.m.norm(id), SETTINGS[k].magnet.is_some(), brand::MAIN, st);
-        self.c.text_center(CAP, Rect::new(cx - 44.0, cy - r - 17.0, 88.0, 13.0), plug::DIM, caption);
+        lemon::dial(
+            self.c,
+            cx,
+            cy,
+            r,
+            3.2,
+            self.m.norm(id),
+            SETTINGS[k].magnet.is_some(),
+            brand::MAIN,
+            st,
+        );
+        self.c.text_center(
+            CAP,
+            Rect::new(cx - 44.0, cy - r - 17.0, 88.0, 13.0),
+            plug::DIM,
+            caption,
+        );
         let text = self.m.text(id);
-        self.c.text_center(LABEL, Rect::new(cx - 44.0, cy + r + 4.0, 88.0, 13.0), brand::MAIN, &text);
+        self.c.text_center(
+            LABEL,
+            Rect::new(cx - 44.0, cy + r + 4.0, 88.0, 13.0),
+            brand::MAIN,
+            &text,
+        );
         self.hits.push(Hit { r: hr, t: target });
     }
 
@@ -378,7 +499,13 @@ impl Ui<'_> {
         let target = Target::Choice(id.to_string(), if on { 0 } else { 1000 });
         let st = self.state(r, &target);
         lemon::toggle(self.c, x, cy, on, st);
-        self.c.text(LABEL, x + 12.0, cy - 6.0, if on { brand::MAIN } else { plug::DIM }, label);
+        self.c.text(
+            LABEL,
+            x + 12.0,
+            cy - 6.0,
+            if on { brand::MAIN } else { plug::DIM },
+            label,
+        );
         self.hits.push(Hit { r, t: target });
     }
 
@@ -390,7 +517,13 @@ impl Ui<'_> {
         let target = Target::Choice(id.to_string(), value);
         let st = self.state(r, &target);
         lemon::toggle(self.c, x, cy, on, st);
-        self.c.text(LABEL, x + 12.0, cy - 6.0, if on { brand::MAIN } else { plug::DIM }, label);
+        self.c.text(
+            LABEL,
+            x + 12.0,
+            cy - 6.0,
+            if on { brand::MAIN } else { plug::DIM },
+            label,
+        );
         self.hits.push(Hit { r, t: target });
     }
 
@@ -403,16 +536,25 @@ impl Ui<'_> {
         lemon::plug_well(self.c, r, 6.0);
         let glow = Color::rgb(0xb7e36a);
         let dim = Color::rgb(0x7f9a54);
-        self.c.text(Font::new(20).bold(), r.x + 14.0, r.y + 8.0, glow, head);
+        self.c
+            .text(Font::new(20).bold(), r.x + 14.0, r.y + 8.0, glow, head);
         self.c.text(CAP, r.x + 16.0, r.y + 38.0, dim, sub);
-        self.button(Rect::new(314.0, 44.0, 32.0, 60.0), "<", Act::Step(-1), false);
+        self.button(
+            Rect::new(314.0, 44.0, 32.0, 60.0),
+            "<",
+            Act::Step(-1),
+            false,
+        );
         self.button(Rect::new(350.0, 44.0, 32.0, 60.0), ">", Act::Step(1), false);
     }
 
     /// The top bar on every page: the volume, the tune, the transpose, high quality and unison.
     fn master(&mut self) {
         lemon::plug_panel(self.c, Rect::new(388.0, 44.0, 364.0, 60.0));
-        for (i, (k, cap)) in [(VOLUME, "VOLUME"), (TUNE, "TUNE"), (TRANSPOSE, "TRANSPOSE")].iter().enumerate() {
+        for (i, (k, cap)) in [(VOLUME, "VOLUME"), (TUNE, "TUNE"), (TRANSPOSE, "TRANSPOSE")]
+            .iter()
+            .enumerate()
+        {
             self.knob(*k, 424.0 + 62.0 * i as f32, 74.0, 11.0, cap);
         }
         self.switch(HQ_MODE, 600.0, 74.0, "HQ");
@@ -423,7 +565,11 @@ impl Ui<'_> {
         // Oscillators.
         self.card(Rect::new(8.0, 112.0, 364.0, 170.0), "OSCILLATORS");
         let knobs = [
-            (OSC1_PITCH, "OSC 1"), (OSC2_PITCH, "OSC 2"), (OSC2_DETUNE, "DETUNE"), (OSC_PW, "PW"), (OSC2_PW_OFFSET, "PW OFS 2"),
+            (OSC1_PITCH, "OSC 1"),
+            (OSC2_PITCH, "OSC 2"),
+            (OSC2_DETUNE, "DETUNE"),
+            (OSC_PW, "PW"),
+            (OSC2_PW_OFFSET, "PW OFS 2"),
             (OSC_CROSSMOD, "CROSSMOD"),
         ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
@@ -437,18 +583,37 @@ impl Ui<'_> {
         self.switch(OSC2_KEYTRACK, 100.0, 266.0, "2 KEYTRACK");
         // Mixer.
         self.card(Rect::new(388.0, 112.0, 364.0, 170.0), "MIXER");
-        let knobs = [(OSC1_MIX, "OSC 1"), (OSC2_MIX, "OSC 2"), (RING_MOD_MIX, "RING"), (NOISE_MIX, "NOISE"), (OSC_BRIGHTNESS, "BRIGHT")];
+        let knobs = [
+            (OSC1_MIX, "OSC 1"),
+            (OSC2_MIX, "OSC 2"),
+            (RING_MOD_MIX, "RING"),
+            (NOISE_MIX, "NOISE"),
+            (OSC_BRIGHTNESS, "BRIGHT"),
+        ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
             self.knob(*k, 426.0 + 68.0 * i as f32, 176.0, 16.0, cap);
         }
         let colour = noise_at(self.value(NOISE_COLOR));
-        for (i, (v, name)) in [(100, "WHITE"), (500, "PINK"), (900, "RED")].iter().enumerate() {
-            self.option(NOISE_COLOR, *v, colour == i, 404.0 + 76.0 * i as f32, 238.0, name);
+        for (i, (v, name)) in [(100, "WHITE"), (500, "PINK"), (900, "RED")]
+            .iter()
+            .enumerate()
+        {
+            self.option(
+                NOISE_COLOR,
+                *v,
+                colour == i,
+                404.0 + 76.0 * i as f32,
+                238.0,
+                name,
+            );
         }
         // Filter.
         self.card(Rect::new(8.0, 290.0, 364.0, 262.0), "FILTER");
         let knobs = [
-            (FILTER_CUTOFF, "CUTOFF"), (FILTER_RESONANCE, "RESONANCE"), (FILTER_ENV_AMOUNT, "ENV AMT"), (FILTER_KEY_FOLLOW, "KEYTRACK"),
+            (FILTER_CUTOFF, "CUTOFF"),
+            (FILTER_RESONANCE, "RESONANCE"),
+            (FILTER_ENV_AMOUNT, "ENV AMT"),
+            (FILTER_KEY_FOLLOW, "KEYTRACK"),
             (FILTER_MODE, "LP-BP-HP"),
         ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
@@ -463,16 +628,24 @@ impl Ui<'_> {
         self.card(Rect::new(388.0, 290.0, 364.0, 125.0), "FILTER ENVELOPE");
         self.switch(FILTER_ENV_INVERT, 664.0, 296.0, "INVERT");
         let env = [
-            (FILTER_ENV_ATTACK, "ATTACK"), (FILTER_ENV_DECAY, "DECAY"), (FILTER_ENV_SUSTAIN, "SUSTAIN"), (FILTER_ENV_RELEASE, "RELEASE"),
-            (FILTER_ENV_ATTACK_CURVE, "CURVE"), (VEL_TO_FILTER_ENV, "VELOCITY"),
+            (FILTER_ENV_ATTACK, "ATTACK"),
+            (FILTER_ENV_DECAY, "DECAY"),
+            (FILTER_ENV_SUSTAIN, "SUSTAIN"),
+            (FILTER_ENV_RELEASE, "RELEASE"),
+            (FILTER_ENV_ATTACK_CURVE, "CURVE"),
+            (VEL_TO_FILTER_ENV, "VELOCITY"),
         ];
         for (i, (k, cap)) in env.iter().enumerate() {
             self.knob(*k, 424.0 + 56.0 * i as f32, 354.0, 15.0, cap);
         }
         self.card(Rect::new(388.0, 423.0, 364.0, 129.0), "AMP ENVELOPE");
         let env = [
-            (AMP_ENV_ATTACK, "ATTACK"), (AMP_ENV_DECAY, "DECAY"), (AMP_ENV_SUSTAIN, "SUSTAIN"), (AMP_ENV_RELEASE, "RELEASE"),
-            (AMP_ENV_ATTACK_CURVE, "CURVE"), (VEL_TO_AMP_ENV, "VELOCITY"),
+            (AMP_ENV_ATTACK, "ATTACK"),
+            (AMP_ENV_DECAY, "DECAY"),
+            (AMP_ENV_SUSTAIN, "SUSTAIN"),
+            (AMP_ENV_RELEASE, "RELEASE"),
+            (AMP_ENV_ATTACK_CURVE, "CURVE"),
+            (VEL_TO_AMP_ENV, "VELOCITY"),
         ];
         for (i, (k, cap)) in env.iter().enumerate() {
             self.knob(*k, 424.0 + 56.0 * i as f32, 491.0, 15.0, cap);
@@ -480,19 +653,32 @@ impl Ui<'_> {
     }
 
     fn lfo(&mut self, x: f32, n: usize) {
-        let o = if n == 1 { 0 } else { LFO2_TEMPO_SYNC - LFO1_TEMPO_SYNC };
+        let o = if n == 1 {
+            0
+        } else {
+            LFO2_TEMPO_SYNC - LFO1_TEMPO_SYNC
+        };
         self.card(Rect::new(x, 112.0, 364.0, 300.0), &format!("LFO {n}"));
         let knobs = [
-            (LFO1_RATE, "RATE"), (LFO1_MOD_AMOUNT1, "AMT 1"), (LFO1_MOD_AMOUNT2, "AMT 2"), (LFO1_WAVE1, "SIN/TRI"),
-            (LFO1_WAVE2, "PLS/SAW"), (LFO1_WAVE3, "S&H/GL"), (LFO1_PW, "PW"),
+            (LFO1_RATE, "RATE"),
+            (LFO1_MOD_AMOUNT1, "AMT 1"),
+            (LFO1_MOD_AMOUNT2, "AMT 2"),
+            (LFO1_WAVE1, "SIN/TRI"),
+            (LFO1_WAVE2, "PLS/SAW"),
+            (LFO1_WAVE3, "S&H/GL"),
+            (LFO1_PW, "PW"),
         ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
             self.knob(k + o, x + 30.0 + 50.0 * i as f32, 176.0, 15.0, cap);
         }
         self.switch(LFO1_TEMPO_SYNC + o, x + 20.0, 232.0, "TEMPO SYNC");
         let dests = [
-            (LFO1_TO_OSC1_PITCH, "OSC 1 PITCH"), (LFO1_TO_OSC2_PITCH, "OSC 2 PITCH"), (LFO1_TO_FILTER_CUTOFF, "CUTOFF"),
-            (LFO1_TO_OSC1_PW, "OSC 1 PW"), (LFO1_TO_OSC2_PW, "OSC 2 PW"), (LFO1_TO_VOLUME, "VOLUME"),
+            (LFO1_TO_OSC1_PITCH, "OSC 1 PITCH"),
+            (LFO1_TO_OSC2_PITCH, "OSC 2 PITCH"),
+            (LFO1_TO_FILTER_CUTOFF, "CUTOFF"),
+            (LFO1_TO_OSC1_PW, "OSC 1 PW"),
+            (LFO1_TO_OSC2_PW, "OSC 2 PW"),
+            (LFO1_TO_VOLUME, "VOLUME"),
         ];
         for (i, (k, name)) in dests.iter().enumerate() {
             let cy = 266.0 + 28.0 * i as f32;
@@ -507,7 +693,10 @@ impl Ui<'_> {
     fn modulation(&mut self) {
         self.lfo(8.0, 1);
         self.lfo(388.0, 2);
-        self.card(Rect::new(8.0, 424.0, 744.0, 128.0), "ENVELOPE MOD AND VIBRATO");
+        self.card(
+            Rect::new(8.0, 424.0, 744.0, 128.0),
+            "ENVELOPE MOD AND VIBRATO",
+        );
         self.knob(ENV_TO_PITCH_AMOUNT, 50.0, 496.0, 16.0, "ENV > PITCH");
         self.switch(ENV_TO_PITCH_BOTH_OSCS, 100.0, 478.0, "BOTH OSCS");
         self.switch(ENV_TO_PITCH_INVERT, 100.0, 510.0, "INVERT");
@@ -522,7 +711,12 @@ impl Ui<'_> {
 
     fn voice(&mut self) {
         self.card(Rect::new(8.0, 112.0, 364.0, 256.0), "GLOBAL");
-        let knobs = [(POLYPHONY, "POLYPHONY"), (PORTAMENTO, "GLIDE"), (UNISON_VOICES, "UNISON VOICES"), (UNISON_DETUNE, "UNISON DETUNE")];
+        let knobs = [
+            (POLYPHONY, "POLYPHONY"),
+            (PORTAMENTO, "GLIDE"),
+            (UNISON_VOICES, "UNISON VOICES"),
+            (UNISON_DETUNE, "UNISON DETUNE"),
+        ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
             self.knob(*k, 46.0 + 84.0 * i as f32, 178.0, 18.0, cap);
         }
@@ -532,29 +726,61 @@ impl Ui<'_> {
         let at = crate::legato(self.value(ENV_LEGATO_MODE));
         for (i, name) in LEGATO.iter().enumerate() {
             let x = [90.0, 150.0, 214.0, 264.0][i];
-            self.option(ENV_LEGATO_MODE, [100, 400, 700, 1000][i], at == i, x, 290.0, &name.to_uppercase());
+            self.option(
+                ENV_LEGATO_MODE,
+                [100, 400, 700, 1000][i],
+                at == i,
+                x,
+                290.0,
+                &name.to_uppercase(),
+            );
         }
         self.c.text(LABEL, 24.0, 324.0, plug::DIM, "PRIORITY");
         let at = crate::priority(self.value(NOTE_PRIORITY));
         for (i, name) in PRIORITY.iter().enumerate() {
-            self.option(NOTE_PRIORITY, [100, 500, 1000][i], at == i, 90.0 + 70.0 * i as f32, 330.0, &name.to_uppercase());
+            self.option(
+                NOTE_PRIORITY,
+                [100, 500, 1000][i],
+                at == i,
+                90.0 + 70.0 * i as f32,
+                330.0,
+                &name.to_uppercase(),
+            );
         }
         self.card(Rect::new(388.0, 112.0, 364.0, 120.0), "PITCH BEND");
         self.knob(PITCH_BEND_UP, 440.0, 178.0, 16.0, "UP");
         self.knob(PITCH_BEND_DOWN, 510.0, 178.0, 16.0, "DOWN");
         self.switch(BEND_OSC2_ONLY, 568.0, 178.0, "OSC 2 ONLY");
         self.card(Rect::new(388.0, 240.0, 364.0, 128.0), "ANALOGUE SLOP");
-        let knobs = [(PORTAMENTO_SLOP, "GLIDE"), (FILTER_SLOP, "FILTER"), (ENVELOPE_SLOP, "ENVELOPE"), (LEVEL_SLOP, "LEVEL")];
+        let knobs = [
+            (PORTAMENTO_SLOP, "GLIDE"),
+            (FILTER_SLOP, "FILTER"),
+            (ENVELOPE_SLOP, "ENVELOPE"),
+            (LEVEL_SLOP, "LEVEL"),
+        ];
         for (i, (k, cap)) in knobs.iter().enumerate() {
             self.knob(*k, 428.0 + 84.0 * i as f32, 308.0, 16.0, cap);
         }
         self.card(Rect::new(8.0, 376.0, 744.0, 176.0), "VOICE PANNING");
         for i in 0..8 {
-            self.knob(PAN_VOICE1 + i, 62.0 + 90.0 * i as f32, 462.0, 18.0, &format!("VOICE {}", i + 1));
+            self.knob(
+                PAN_VOICE1 + i,
+                62.0 + 90.0 * i as f32,
+                462.0,
+                18.0,
+                &format!("VOICE {}", i + 1),
+            );
         }
     }
 
-    fn patches(&mut self, category: usize, list: usize, loaded: Loaded, names: &[String], user: usize) {
+    fn patches(
+        &mut self,
+        category: usize,
+        list: usize,
+        loaded: Loaded,
+        names: &[String],
+        user: usize,
+    ) {
         let bank = presets::bank();
         let rows = std::iter::once("ALL".to_string())
             .chain(bank.categories.iter().map(|c| c.to_uppercase()))
@@ -562,38 +788,107 @@ impl Ui<'_> {
             .collect::<Vec<_>>();
         for (i, name) in rows.iter().enumerate() {
             let r = Rect::new(8.0, 112.0 + 21.5 * i as f32, 170.0, 20.0);
-            let st = State { hover: self.hover(r), on: category == i, ..State::NORMAL };
+            let st = State {
+                hover: self.hover(r),
+                on: category == i,
+                ..State::NORMAL
+            };
             lemon::field(self.c, r, st);
-            self.c.text(LABEL, r.x + 10.0, r.y + 4.0, if category == i { brand::MAIN } else { brand::TEXT }, name);
+            self.c.text(
+                LABEL,
+                r.x + 10.0,
+                r.y + 4.0,
+                if category == i {
+                    brand::MAIN
+                } else {
+                    brand::TEXT
+                },
+                name,
+            );
             self.acts.push((r, Act::Category(i)));
         }
         let shown = Panel::shown(category, user);
         let pages = shown.len().div_ceil(PER_PAGE).max(1);
         let list = list.min(pages - 1);
         if shown.is_empty() {
-            self.c.text(ROW, 196.0, 120.0, plug::DIM, "OPEN FILE reads OB-Xd and OB-Xf .fxp and .fxb files.");
+            self.c.text(
+                ROW,
+                196.0,
+                120.0,
+                plug::DIM,
+                "OPEN FILE reads OB-Xd and OB-Xf .fxp and .fxb files.",
+            );
         }
-        for (n, &i) in shown.iter().skip(list * PER_PAGE).take(PER_PAGE).enumerate() {
+        for (n, &i) in shown
+            .iter()
+            .skip(list * PER_PAGE)
+            .take(PER_PAGE)
+            .enumerate()
+        {
             let (col, row) = (n / 16, n % 16);
-            let r = Rect::new(186.0 + 285.0 * col as f32, 112.0 + 24.5 * row as f32, 277.0, 23.0);
+            let r = Rect::new(
+                186.0 + 285.0 * col as f32,
+                112.0 + 24.5 * row as f32,
+                277.0,
+                23.0,
+            );
             let (here, name, act) = if category == IMPORTED {
-                (loaded == Loaded::User(i), names.get(i).cloned().unwrap_or_default(), Act::User(i))
+                (
+                    loaded == Loaded::User(i),
+                    names.get(i).cloned().unwrap_or_default(),
+                    Act::User(i),
+                )
             } else {
-                (loaded == Loaded::Factory(i), bank.presets[i].name.clone(), Act::Patch(i))
+                (
+                    loaded == Loaded::Factory(i),
+                    bank.presets[i].name.clone(),
+                    Act::Patch(i),
+                )
             };
-            let st = State { hover: self.hover(r), on: here, ..State::NORMAL };
+            let st = State {
+                hover: self.hover(r),
+                on: here,
+                ..State::NORMAL
+            };
             lemon::field(self.c, r, st);
-            self.c.text(ROW, r.x + 10.0, r.y + 3.0, if here { brand::MAIN } else { brand::TEXT }, &trim(&name, 30));
+            self.c.text(
+                ROW,
+                r.x + 10.0,
+                r.y + 3.0,
+                if here { brand::MAIN } else { brand::TEXT },
+                &trim(&name, 30),
+            );
             self.acts.push((r, act));
         }
-        self.button(Rect::new(186.0, 512.0, 40.0, 34.0), "<", Act::List(-1), false);
+        self.button(
+            Rect::new(186.0, 512.0, 40.0, 34.0),
+            "<",
+            Act::List(-1),
+            false,
+        );
         let well = Rect::new(230.0, 512.0, 250.0, 34.0);
         lemon::plug_well(self.c, well, 6.0);
         let title = format!("PAGE {}/{}   {} PATCHES", list + 1, pages, shown.len());
-        self.c.text_center(Font::new(12).bold(), well, brand::MAIN, &title);
-        self.button(Rect::new(484.0, 512.0, 40.0, 34.0), ">", Act::List(1), false);
-        self.button(Rect::new(540.0, 512.0, 116.0, 34.0), "OPEN FILE", Act::Open, false);
-        self.button(Rect::new(664.0, 512.0, 88.0, 34.0), "INIT", Act::Init, false);
+        self.c
+            .text_center(Font::new(12).bold(), well, brand::MAIN, &title);
+        self.button(
+            Rect::new(484.0, 512.0, 40.0, 34.0),
+            ">",
+            Act::List(1),
+            false,
+        );
+        self.button(
+            Rect::new(540.0, 512.0, 116.0, 34.0),
+            "OPEN FILE",
+            Act::Open,
+            false,
+        );
+        self.button(
+            Rect::new(664.0, 512.0, 88.0, 34.0),
+            "INIT",
+            Act::Init,
+            false,
+        );
     }
 }
 
