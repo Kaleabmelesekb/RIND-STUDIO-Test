@@ -1160,17 +1160,17 @@ pub static MODULES: &[ModuleSpec] = &[
         &["OSC", "PAN", "VOL", "CUT", "RES", "PITCH", "FILT", "MISC"],
     ),
     ModuleSpec::instrument(
-        1200,
-        "Wavetable",
-        "Wavetable",
-        WAVETABLE,
-        &["OSC", "LFO", "ENVELOPE"],
-    ),
-    ModuleSpec::instrument(
         52,
         "SoundFont Player",
         "SoundFont Player",
         SOUNDFONT_PLAYER,
         &[],
+    ),
+    ModuleSpec::instrument(
+        1200,
+        "Wavetable",
+        "Wavetable",
+        WAVETABLE,
+        &["OSC", "LFO", "ENVELOPE"],
     ),
 ];

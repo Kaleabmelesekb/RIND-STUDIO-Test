@@ -83,6 +83,8 @@ const SELECTORS: &[(u16, &[usize], u32, Law)] = &[
     (39, &[1, 2, 3, 142], 6, round::<6>),
     (39, &[37, 38, 39, 40, 41], 2, round::<2>),
     (39, &[110], 7, round::<7>),
+    // Wavetable: the four tables.
+    (1200, &[1], 3, round::<3>),
     (39, &[139, 143], 5, round::<5>),
     (39, &[145], 90, |v| (chord_value(v) + 2) as usize),
     // Equalizer (the panel's items; the DSP truncates), MultiFX, Distortion, Filter.
