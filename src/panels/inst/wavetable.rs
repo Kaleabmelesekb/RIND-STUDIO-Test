@@ -51,18 +51,18 @@ pub const REFERENCE: Reference = Reference {
             rows: &[
                 STRIP,
                 row(11000, Widget::VSlider, "Table", [0.00, 1.25, 2.42, 3.74]).p(1),
-                row(12000, Widget::VSlider, "Position", [2.42, 1.25, 2.43, 3.74]).p(2),
-                row(13000, Widget::VSlider, "LFO Rate", [4.85, 1.25, 2.42, 3.74]).p(3),
+                row(12000, Widget::VSlider, "Position", [2.42, 1.25, 2.42, 3.74]).p(2),
+                row(13000, Widget::VSlider, "LFO Rate", [4.84, 1.25, 2.42, 3.74]).p(3),
                 row(
                     14000,
                     Widget::VSlider,
                     "LFO Depth",
-                    [7.27, 1.25, 2.42, 3.74],
+                    [7.26, 1.25, 2.43, 3.74],
                 )
                 .p(4),
                 row(15000, Widget::VSlider, "Unison", [9.69, 1.25, 2.42, 3.74]).p(5),
-                row(16000, Widget::VSlider, "Detune", [12.11, 1.25, 2.43, 3.74]).p(6),
-                row(17000, Widget::VSlider, "Spread", [14.54, 1.25, 2.42, 3.74]).p(7),
+                row(16000, Widget::VSlider, "Detune", [12.11, 1.25, 2.42, 3.74]).p(6),
+                row(17000, Widget::VSlider, "Spread", [14.53, 1.25, 2.43, 3.74]).p(7),
             ],
             ..Case::DEFAULT
         },
