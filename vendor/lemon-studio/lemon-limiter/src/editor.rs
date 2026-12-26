@@ -10,18 +10,18 @@
 // spec: plugins/lemon-limiter.md (§2 controls, §3 display, §4 hints, §5 interaction), plugins/host-link.md
 
 use std::any::Any;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::Arc;
 
 use nih_plug::prelude::*;
 use os_engine::effects::dynamics::{FLAG_EXACT_CEILING, PARAMS};
-use os_plugkit::MenuDef;
 use os_plugkit::vals::Vals;
+use os_plugkit::MenuDef;
 use os_ui::kit::menu::{Mark, MenuItem, MenuStyle};
 
+use crate::params::{self, LimiterParams, DEFS};
+use crate::view::{self, Target, ViewState, LAYERS};
 use crate::Shared;
-use crate::params::{self, DEFS, LimiterParams};
-use crate::view::{self, LAYERS, Target, ViewState};
 
 pub struct LimiterEditor {
     pub params: Arc<LimiterParams>,
@@ -57,43 +57,20 @@ impl LimiterEditor {
 }
 
 impl Editor for LimiterEditor {
-    fn spawn(
-        &self,
-        parent: ParentWindowHandle,
-        context: Arc<dyn GuiContext>,
-    ) -> Box<dyn Any + Send> {
+    fn spawn(&self, parent: ParentWindowHandle, context: Arc<dyn GuiContext>) -> Box<dyn Any + Send> {
         let scale = f32::from_bits(self.scale.load(Ordering::Relaxed));
         match parent {
             #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(
-                hwnd,
-                scale,
-                self.params.clone(),
-                self.shared.clone(),
-                context,
-                self.hwnd.clone(),
-            )),
+            ParentWindowHandle::Win32Hwnd(hwnd) => {
+                Box::new(win32::open(hwnd, scale, self.params.clone(), self.shared.clone(), context, self.hwnd.clone()))
+            }
             #[cfg(any(target_os = "linux", all(feature = "embed", not(target_os = "macos"))))]
-            ParentWindowHandle::X11Window(window) => Box::new(gui::open(
-                window,
-                scale,
-                self.params.clone(),
-                self.shared.clone(),
-                context,
-                &self.slot,
-            )),
+            ParentWindowHandle::X11Window(window) => Box::new(gui::open(window, scale, self.params.clone(), self.shared.clone(), context, &self.slot)),
             // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
             #[cfg(target_os = "macos")]
             ParentWindowHandle::AppKitNsView(view) => {
                 let scale = os_plugkit::gui::backing_scale(view as usize);
-                Box::new(gui::open(
-                    view as usize,
-                    scale,
-                    self.params.clone(),
-                    self.shared.clone(),
-                    context,
-                    &self.slot,
-                ))
+                Box::new(gui::open(view as usize, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
             }
             // Elsewhere no editor opens yet.
             _ => {
@@ -195,15 +172,9 @@ pub enum Btn {
 #[derive(Clone, Debug)]
 enum Drag {
     /// Knob: `v` = the unrounded normalised value the drag has reached (steps would swallow small moves).
-    Knob {
-        id: String,
-        v: f32,
-    },
+    Knob { id: String, v: f32 },
     /// A stepped box: pixels moved since the last step.
-    Spin {
-        t: Target,
-        acc: f32,
-    },
+    Spin { t: Target, acc: f32 },
     Speed,
 }
 
@@ -227,12 +198,7 @@ pub struct Logic {
 
 /// Whether a value text shows the typed text (case and spaces aside).
 fn shows(text: &str, typed: &str) -> bool {
-    let key = |s: &str| {
-        s.chars()
-            .filter(|c| !c.is_whitespace())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    };
+    let key = |s: &str| s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect::<String>();
     key(text) == key(typed)
 }
 
@@ -243,29 +209,14 @@ pub fn view_from(raw: &[u8]) -> ViewState {
         0 => 0.5,
         b => f32::from(b - 1) / 254.0,
     };
-    ViewState {
-        page: params::byte(raw, params::PAGE_BYTE).min(1),
-        layers: std::array::from_fn(|k| hidden & (1 << k) == 0),
-        speed,
-        ..ViewState::default()
-    }
+    ViewState { page: params::byte(raw, params::PAGE_BYTE).min(1), layers: std::array::from_fn(|k| hidden & (1 << k) == 0), speed, ..ViewState::default() }
 }
 
 /// Writes the editor settings into the editor bytes.
 pub fn store_view(raw: &mut [u8], v: &ViewState) {
-    let hidden = (0..LAYERS)
-        .filter(|&k| !v.layers[k])
-        .fold(0u8, |m, k| m | (1 << k));
-    let speed = if (v.speed - 0.5).abs() < 1e-6 {
-        0
-    } else {
-        1 + (v.speed.clamp(0.0, 1.0) * 254.0).round() as u8
-    };
-    for (at, b) in [
-        (params::PAGE_BYTE, v.page),
-        (params::LAYERS_BYTE, hidden),
-        (params::SPEED_BYTE, speed),
-    ] {
+    let hidden = (0..LAYERS).filter(|&k| !v.layers[k]).fold(0u8, |m, k| m | (1 << k));
+    let speed = if (v.speed - 0.5).abs() < 1e-6 { 0 } else { 1 + (v.speed.clamp(0.0, 1.0) * 254.0).round() as u8 };
+    for (at, b) in [(params::PAGE_BYTE, v.page), (params::LAYERS_BYTE, hidden), (params::SPEED_BYTE, speed)] {
         if let Some(x) = raw.get_mut(at) {
             *x = b;
         }
@@ -289,27 +240,10 @@ impl Logic {
         true
     }
 
-    pub fn new(
-        params: Arc<LimiterParams>,
-        shared: Arc<Shared>,
-        ctx: Option<Arc<dyn GuiContext>>,
-    ) -> Self {
+    pub fn new(params: Arc<LimiterParams>, shared: Arc<Shared>, ctx: Option<Arc<dyn GuiContext>>) -> Self {
         let vals = Vals::new(&*params, params.live.clone(), ctx);
         let view = view_from(&params.raw_copy());
-        let l = Logic {
-            vals,
-            params,
-            shared,
-            view,
-            hits: Vec::new(),
-            drag: None,
-            hint: String::new(),
-            copied: None,
-            hosted: false,
-            made: std::cell::Cell::new(0),
-            told: 0,
-            notch: None,
-        };
+        let l = Logic { vals, params, shared, view, hits: Vec::new(), drag: None, hint: String::new(), copied: None, hosted: false, made: std::cell::Cell::new(0), told: 0, notch: None };
         l.apply_speed();
         l
     }
@@ -319,11 +253,7 @@ impl Logic {
     }
 
     fn hit(&self, x: f32, y: f32) -> Option<(Target, os_ui::Rect)> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|h| h.r.contains(x, y))
-            .map(|h| (h.t.clone(), h.r))
+        self.hits.iter().rev().find(|h| h.r.contains(x, y)).map(|h| (h.t.clone(), h.r))
     }
 
     fn name(id: &str) -> String {
@@ -331,9 +261,7 @@ impl Logic {
     }
 
     fn hint_for(&self, t: Option<&Target>) -> String {
-        t.map_or_else(String::new, |t| {
-            view::hint(t, &self.vals, &Self::name, self.view.mouse)
-        })
+        t.map_or_else(String::new, |t| view::hint(t, &self.vals, &Self::name, self.view.mouse))
     }
 
     fn range(id: &str) -> (i32, i32) {
@@ -348,10 +276,7 @@ impl Logic {
     /// The display's samples per column follow the scrolling speed.
     fn apply_speed(&self) {
         let rate = f64::from(self.shared.rate.load(Ordering::Relaxed));
-        self.shared.column_len.store(
-            (rate * column_seconds(self.view.speed)).round().max(1.0) as u32,
-            Ordering::Relaxed,
-        );
+        self.shared.column_len.store((rate * column_seconds(self.view.speed)).round().max(1.0) as u32, Ordering::Relaxed);
     }
 
     /// Editor settings changed: kept in the state image.
@@ -407,9 +332,7 @@ impl Logic {
 
     pub fn down(&mut self, x: f32, y: f32, btn: Btn, m: Mods, _dbl: bool) -> Vec<Act> {
         self.view.mouse = Some((x, y));
-        let Some((t, r)) = self.hit(x, y) else {
-            return vec![];
-        };
+        let Some((t, r)) = self.hit(x, y) else { return vec![] };
         let mut acts = vec![Act::Repaint];
         match (&t, btn) {
             (Target::Knob(id) | Target::Spin(id), Btn::Left) if m.alt => self.reset(id),
@@ -419,16 +342,11 @@ impl Logic {
                 if id == "att" {
                     self.shared.attack_held.store(true, Ordering::Release);
                 }
-                self.drag = Some(Drag::Knob {
-                    id: id.clone(),
-                    v: self.vals.norm(id),
-                });
+                self.drag = Some(Drag::Knob { id: id.clone(), v: self.vals.norm(id) });
                 self.view.pressed = Some(t.clone());
                 acts.push(Act::Lock);
             }
-            (Target::Knob(id) | Target::Spin(id), Btn::Right) => {
-                acts.push(Act::Menu(MenuReq::Param(id.clone()), x, y))
-            }
+            (Target::Knob(id) | Target::Spin(id), Btn::Right) => acts.push(Act::Menu(MenuReq::Param(id.clone()), x, y)),
             (Target::Spin(_) | Target::Sidechain, Btn::Left) => {
                 if x >= r.right() - ARROWS_W {
                     // The arrows: one step up or down.
@@ -437,10 +355,7 @@ impl Logic {
                     if let Target::Spin(id) = &t {
                         self.vals.begin(id);
                     }
-                    self.drag = Some(Drag::Spin {
-                        t: t.clone(),
-                        acc: 0.0,
-                    });
+                    self.drag = Some(Drag::Spin { t: t.clone(), acc: 0.0 });
                     self.view.pressed = Some(t.clone());
                     acts.push(Act::Lock);
                 }
@@ -494,8 +409,7 @@ impl Logic {
                 self.drag = Some(Drag::Spin { t, acc });
             }
             Some(Drag::Speed) => {
-                self.view.speed = (self.view.speed - dy * f / (view::SPEED_BOT - view::SPEED_TOP))
-                    .clamp(0.0, 1.0);
+                self.view.speed = (self.view.speed - dy * f / (view::SPEED_BOT - view::SPEED_TOP)).clamp(0.0, 1.0);
                 self.apply_speed();
             }
             None => return vec![],
@@ -505,9 +419,7 @@ impl Logic {
     }
 
     pub fn up(&mut self, _btn: Btn) -> Vec<Act> {
-        let Some(d) = self.drag.take() else {
-            return vec![];
-        };
+        let Some(d) = self.drag.take() else { return vec![] };
         match d {
             Drag::Knob { id, .. } => {
                 self.vals.end(&id);
@@ -516,10 +428,7 @@ impl Logic {
                     self.shared.attack_held.store(false, Ordering::Release);
                 }
             }
-            Drag::Spin {
-                t: Target::Spin(id),
-                ..
-            } => self.vals.end(&id),
+            Drag::Spin { t: Target::Spin(id), .. } => self.vals.end(&id),
             Drag::Spin { .. } => {}
             Drag::Speed => self.save_view(),
         }
@@ -545,26 +454,15 @@ impl Logic {
     /// Wheel: one step per notch (1/128 of the range for the knobs with many steps), spec §5; fractions of a notch add
     /// up.
     pub fn wheel(&mut self, x: f32, y: f32, notches: f32, _m: Mods) -> Vec<Act> {
-        let Some((t, _)) = self.hit(x, y) else {
-            return vec![];
-        };
-        let acc = self
-            .notch
-            .take()
-            .filter(|(n, _)| *n == t)
-            .map_or(0.0, |(_, a)| a)
-            + notches;
+        let Some((t, _)) = self.hit(x, y) else { return vec![] };
+        let acc = self.notch.take().filter(|(n, _)| *n == t).map_or(0.0, |(_, a)| a) + notches;
         let d = acc.trunc();
         self.notch = Some((t.clone(), acc - d));
         match &t {
             Target::Knob(id) | Target::Spin(id) if d != 0.0 => {
                 let (lo, hi) = Self::range(id);
                 let steps = (hi - lo) as f32;
-                let step = if steps > WHEEL_STEPS {
-                    (steps / WHEEL_STEPS).round()
-                } else {
-                    1.0
-                };
+                let step = if steps > WHEEL_STEPS { (steps / WHEEL_STEPS).round() } else { 1.0 };
                 let plain = (self.vals.plain(id) + d * step).clamp(lo as f32, hi as f32);
                 self.vals.edit_plain(id, plain);
             }
@@ -593,36 +491,20 @@ impl Logic {
                 m.add(MenuItem::item("Reset"), Cmd::Reset(id.clone()));
                 m.sep(Cmd::None);
                 m.add(MenuItem::item("Copy value"), Cmd::CopyValue(id.clone()));
-                m.add(
-                    MenuItem::item("Paste value").enabled(self.copied.is_some()),
-                    Cmd::PasteValue(id.clone()),
-                );
+                m.add(MenuItem::item("Paste value").enabled(self.copied.is_some()), Cmd::PasteValue(id.clone()));
                 m.add(MenuItem::item("Enter value..."), Cmd::TypeIn(id.clone()));
                 // Automation belongs to the host: offered when Lemon Studio hosts the editor (host link).
                 m.sep(Cmd::None);
-                m.add(
-                    MenuItem::item("Create automation clip").enabled(self.hosted),
-                    Cmd::Automate(id.clone()),
-                );
+                m.add(MenuItem::item("Create automation clip").enabled(self.hosted), Cmd::Automate(id.clone()));
                 m
             }
             MenuReq::Display => {
                 let mut m = MenuDef::new(MenuStyle::Context);
-                m.add(
-                    MenuItem::item("0.2 dB limiter safety").mark(Mark::Check(self.safety())),
-                    Cmd::Safety,
-                );
+                m.add(MenuItem::item("0.2 dB limiter safety").mark(Mark::Check(self.safety())), Cmd::Safety);
                 let mut about = MenuDef::new(MenuStyle::Context);
                 about.head("Lemon Limiter", Cmd::None);
-                about.add(
-                    MenuItem::item(&format!("Version {}", env!("CARGO_PKG_VERSION")))
-                        .enabled(false),
-                    Cmd::None,
-                );
-                about.add(
-                    MenuItem::item("Lemon Studio's recreation of Fruity Limiter").enabled(false),
-                    Cmd::None,
-                );
+                about.add(MenuItem::item(&format!("Version {}", env!("CARGO_PKG_VERSION"))).enabled(false), Cmd::None);
+                about.add(MenuItem::item("Lemon Studio's recreation of Fruity Limiter").enabled(false), Cmd::None);
                 m.submenu("About", about, Cmd::None);
                 m
             }
@@ -640,12 +522,8 @@ impl Logic {
                 }
             }
             Cmd::TypeIn(id) => return vec![Act::TypeIn(id, x, y)],
-            Cmd::Automate(id) => {
-                return params::index(&id).map(Act::Automate).into_iter().collect();
-            }
-            Cmd::Safety => self
-                .raw()
-                .edit_raw(|b| b[params::FLAGS_BYTE] ^= FLAG_EXACT_CEILING),
+            Cmd::Automate(id) => return params::index(&id).map(Act::Automate).into_iter().collect(),
+            Cmd::Safety => self.raw().edit_raw(|b| b[params::FLAGS_BYTE] ^= FLAG_EXACT_CEILING),
         }
         vec![Act::Repaint]
     }
@@ -664,32 +542,16 @@ impl Logic {
             return;
         }
         let d = self.vals.default_norm(id);
-        if let Some(n) = if typed_at(self, d) {
-            Some(d)
-        } else {
-            self.vals.parse(id, text)
-        } {
+        if let Some(n) = if typed_at(self, d) { Some(d) } else { self.vals.parse(id, text) } {
             self.vals.edit(id, n);
         }
     }
 
     /// Paints the editor; `hint` is drawn when the host does not show it.
     pub fn paint(&mut self, c: &mut os_ui::Canvas, palette: &os_theme::Palette) {
-        let history = self
-            .shared
-            .history
-            .lock()
-            .map(|h| h.latest(view::DISPLAY.w as usize))
-            .unwrap_or_default();
-        let look = view::Look {
-            sidechain: self.sidechain(),
-            history: &history,
-        };
-        let hint = if self.hosted {
-            String::new()
-        } else {
-            self.hint.clone()
-        };
+        let history = self.shared.history.lock().map(|h| h.latest(view::DISPLAY.w as usize)).unwrap_or_default();
+        let look = view::Look { sidechain: self.sidechain(), history: &history };
+        let hint = if self.hosted { String::new() } else { self.hint.clone() };
         self.hits = view::paint(c, palette, &self.vals, &self.view, &look, &hint);
     }
 
@@ -705,8 +567,8 @@ impl Logic {
 #[cfg(windows)]
 mod win32 {
     use std::ffi::c_void;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::Arc;
 
     use nih_plug::prelude::GuiContext;
     use os_plugkit::win::{self as pw, CursorLock};
@@ -716,15 +578,13 @@ mod win32 {
     use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
-    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     use super::{Act, Btn, Logic, Mods};
-    use crate::Shared;
     use crate::params::LimiterParams;
     use crate::view::{self, ViewState};
+    use crate::Shared;
 
     const TIMER: usize = 1;
     const WM_CHANGED: u32 = WM_APP + 1;
@@ -775,14 +635,7 @@ mod win32 {
         Mods { ctrl, shift, alt }
     }
 
-    pub fn open(
-        parent: *mut c_void,
-        scale: f32,
-        params: Arc<LimiterParams>,
-        shared: Arc<Shared>,
-        ctx: Arc<dyn GuiContext>,
-        slot: Arc<AtomicIsize>,
-    ) -> Handle {
+    pub fn open(parent: *mut c_void, scale: f32, params: Arc<LimiterParams>, shared: Arc<Shared>, ctx: Arc<dyn GuiContext>, slot: Arc<AtomicIsize>) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let px = |v: u32| (v as f32 * scale).round() as u32;
         let size = (px(view::W), px(view::H));
@@ -830,11 +683,7 @@ mod win32 {
 
     unsafe fn state(hwnd: HWND) -> Option<&'static mut Win> {
         let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
-        if p.is_null() {
-            None
-        } else {
-            Some(unsafe { &mut *p })
-        }
+        if p.is_null() { None } else { Some(unsafe { &mut *p }) }
     }
 
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -855,9 +704,7 @@ mod win32 {
                 }
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
-            let Some(w) = state(hwnd) else {
-                return DefWindowProcW(hwnd, msg, wp, lp);
-            };
+            let Some(w) = state(hwnd) else { return DefWindowProcW(hwnd, msg, wp, lp) };
             if msg == os_hostlink::message() {
                 return w.host_link(wp, lp);
             }
@@ -871,8 +718,7 @@ mod win32 {
                     w.poll();
                     0
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK
-                | WM_MBUTTONDOWN => {
+                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN => {
                     SetFocus(hwnd);
                     let (x, y) = w.mouse(lp);
                     let btn = match msg {
@@ -889,20 +735,13 @@ mod win32 {
                 }
                 WM_MOUSEMOVE => {
                     if !w.tracking {
-                        let mut tme = TRACKMOUSEEVENT {
-                            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                            dwFlags: TME_LEAVE,
-                            hwndTrack: hwnd,
-                            dwHoverTime: 0,
-                        };
+                        let mut tme = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
                         TrackMouseEvent(&mut tme);
                         w.tracking = true;
                     }
                     if let Some((dx, dy)) = w.lock.delta() {
                         if dx != 0 || dy != 0 {
-                            let acts =
-                                w.logic
-                                    .delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
+                            let acts = w.logic.delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
                             w.run(acts);
                         }
                         return 0;
@@ -941,10 +780,7 @@ mod win32 {
                     let mut r: RECT = std::mem::zeroed();
                     GetWindowRect(hwnd, &mut r);
                     let (sx, sy) = pw::xy(lp);
-                    let (x, y) = (
-                        (sx - r.left) as f32 / w.scale,
-                        (sy - r.top) as f32 / w.scale,
-                    );
+                    let (x, y) = ((sx - r.left) as f32 / w.scale, (sy - r.top) as f32 / w.scale);
                     let notches = ((wp >> 16) & 0xffff) as u16 as i16 as f32 / 120.0;
                     let acts = w.logic.wheel(x, y, notches, mods());
                     w.run(acts);
@@ -981,13 +817,7 @@ mod win32 {
             let sig = self.logic.vals.signature();
             let rv = self.params.raw_version.load(Ordering::Acquire);
             let written = self.logic.written();
-            if dirty
-                || sig != self.last_sig
-                || rv != self.last_raw
-                || written != self.last_written
-                || self.logic.view != self.last_view
-                || self.logic.hint != self.last_hint
-            {
+            if dirty || sig != self.last_sig || rv != self.last_raw || written != self.last_written || self.logic.view != self.last_view || self.logic.hint != self.last_hint {
                 self.invalidate();
             }
             if self.logic.hint != self.last_hint {
@@ -1010,9 +840,7 @@ mod win32 {
                     Act::Menu(req, x, y) => {
                         let def = self.logic.menu(&req);
                         let (sx, sy) = self.screen(x, y);
-                        if let Some(cmd) =
-                            pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale)
-                        {
+                        if let Some(cmd) = pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale) {
                             let acts = self.logic.pick(&req, cmd, x, y);
                             self.run(acts);
                         }
@@ -1027,11 +855,7 @@ mod win32 {
                         repaint = true;
                     }
                     Act::Automate(i) => {
-                        os_hostlink::to_host(
-                            self.hwnd as isize,
-                            os_hostlink::Cmd::Automate,
-                            i as isize,
-                        );
+                        os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Automate, i as isize);
                     }
                 }
             }
@@ -1043,9 +867,7 @@ mod win32 {
         /// Answers the host (spec `plugins/host-link.md`): one page, the hint line. Unknown commands return 0.
         unsafe fn host_link(&mut self, wp: WPARAM, lp: LPARAM) -> LRESULT {
             use os_hostlink::{Cmd, PageIcon};
-            let Some(cmd) = Cmd::from_usize(wp) else {
-                return 0;
-            };
+            let Some(cmd) = Cmd::from_usize(wp) else { return 0 };
             match cmd {
                 Cmd::Hello => {
                     self.logic.hosted = true;
@@ -1063,14 +885,7 @@ mod win32 {
                     }
                     1
                 }
-                Cmd::Changed
-                | Cmd::Note
-                | Cmd::Automate
-                | Cmd::Audio
-                | Cmd::Resizable
-                | Cmd::SetSize
-                | Cmd::Notes
-                | Cmd::Edited => 0,
+                Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize | Cmd::Notes | Cmd::Edited => 0,
             }
         }
 
@@ -1091,8 +906,8 @@ mod win32 {
 
 #[cfg(any(target_os = "linux", target_os = "macos", feature = "embed"))]
 mod gui {
-    use std::sync::Arc;
     use std::sync::atomic::Ordering;
+    use std::sync::Arc;
 
     use nih_plug::prelude::GuiContext;
     use os_hostlink::{Cmd, PageIcon, Peer};
@@ -1101,9 +916,9 @@ mod gui {
     use os_ui::Canvas;
 
     use super::{Act, Btn, Logic, Mods};
-    use crate::Shared;
     use crate::params::LimiterParams;
     use crate::view::{self, ViewState};
+    use crate::Shared;
 
     /// The editor on its GUI thread.
     struct Ed {
@@ -1143,33 +958,16 @@ mod gui {
         }
     }
 
-    pub fn open(
-        parent: px::Parent,
-        scale: f32,
-        params: Arc<LimiterParams>,
-        shared: Arc<Shared>,
-        ctx: Arc<dyn GuiContext>,
-        slot: &px::Slot,
-    ) -> Handle {
+    pub fn open(parent: px::Parent, scale: f32, params: Arc<LimiterParams>, shared: Arc<Shared>, ctx: Arc<dyn GuiContext>, slot: &px::Slot) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
-        let size = (
-            (view::W as f32 * scale).round() as u32,
-            (view::H as f32 * scale).round() as u32,
-        );
+        let size = ((view::W as f32 * scale).round() as u32, (view::H as f32 * scale).round() as u32);
         let sh = shared.clone();
         // One page; joined, the editor keeps its size (it has no strip row of its own).
         let wake = slot.clone();
-        let link = Peer::register(
-            parent as u64,
-            vec![PageIcon::Plugin],
-            (view::W, view::H),
-            move || px::notify(&wake),
-        );
+        let link = Peer::register(parent as u64, vec![PageIcon::Plugin], (view::W, view::H), move || px::notify(&wake));
         let peer = link.clone();
         let thread = px::spawn(parent, size, slot, move |win| {
-            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else {
-                return;
-            };
+            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else { return };
             let logic = Logic::new(params.clone(), shared, Some(ctx));
             let ed = Ed {
                 win,
@@ -1213,21 +1011,15 @@ mod gui {
                     Input::Tick => self.poll(),
                     Input::Down { x, y, btn: b, dbl } => {
                         let (x, y) = (x / self.scale, y / self.scale);
-                        let acts =
-                            self.logic
-                                .down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
+                        let acts = self.logic.down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
                         self.act(acts);
                     }
                     Input::Move { x, y } => {
-                        let acts = self
-                            .logic
-                            .moved(x / self.scale, y / self.scale, self.mods());
+                        let acts = self.logic.moved(x / self.scale, y / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Delta { dx, dy } => {
-                        let acts = self
-                            .logic
-                            .delta(dx / self.scale, dy / self.scale, self.mods());
+                        let acts = self.logic.delta(dx / self.scale, dy / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Up { .. } => {
@@ -1242,9 +1034,7 @@ mod gui {
                         }
                     }
                     Input::Wheel { x, y, notches } => {
-                        let acts =
-                            self.logic
-                                .wheel(x / self.scale, y / self.scale, notches, self.mods());
+                        let acts = self.logic.wheel(x / self.scale, y / self.scale, notches, self.mods());
                         self.act(acts);
                     }
                     Input::Key { .. } | Input::Drop { .. } => {}
@@ -1262,8 +1052,7 @@ mod gui {
         }
 
         fn screen(&self, x: f32, y: f32) -> (i32, i32) {
-            self.win
-                .to_root((x * self.scale) as i32, (y * self.scale) as i32)
+            self.win.to_root((x * self.scale) as i32, (y * self.scale) as i32)
         }
 
         /// Timer / parameter change: expire confirmed overlay values, repaint when anything shown changed.
@@ -1272,13 +1061,7 @@ mod gui {
             let sig = self.logic.vals.signature();
             let rv = self.params.raw_version.load(Ordering::Acquire);
             let written = self.logic.written();
-            if dirty
-                || sig != self.last_sig
-                || rv != self.last_raw
-                || written != self.last_written
-                || self.logic.view != self.last_view
-                || self.logic.hint != self.last_hint
-            {
+            if dirty || sig != self.last_sig || rv != self.last_raw || written != self.last_written || self.logic.view != self.last_view || self.logic.hint != self.last_hint {
                 self.dirty = true;
             }
             if self.logic.hint != self.last_hint {
@@ -1344,11 +1127,7 @@ mod tests {
     use os_engine::effects::dynamics::{DEFAULTS, LIM_ATT, LIM_ATT_CURVE};
 
     fn logic() -> Logic {
-        let mut l = Logic::new(
-            Arc::new(LimiterParams::default()),
-            Arc::new(Shared::default()),
-            None,
-        );
+        let mut l = Logic::new(Arc::new(LimiterParams::default()), Arc::new(Shared::default()), None);
         paint(&mut l);
         l
     }
@@ -1359,12 +1138,7 @@ mod tests {
     }
 
     fn centre(l: &Logic, t: &Target) -> (f32, f32) {
-        let h = l
-            .hits
-            .iter()
-            .rev()
-            .find(|h| &h.t == t)
-            .unwrap_or_else(|| panic!("no hit {t:?}"));
+        let h = l.hits.iter().rev().find(|h| &h.t == t).unwrap_or_else(|| panic!("no hit {t:?}"));
         (h.r.cx(), h.r.cy())
     }
 
@@ -1382,36 +1156,19 @@ mod tests {
             l.delta(0.0, -1.0, Mods::default());
         }
         assert_eq!(l.vals.plain("att"), 2115.0);
-        assert_eq!(
-            l.hint,
-            format!(
-                "Limiter attack time: {}\tupdated on release",
-                l.vals.text("att")
-            )
-        );
+        assert_eq!(l.hint, format!("Limiter attack time: {}\tupdated on release", l.vals.text("att")));
         l.up(Btn::Left);
         assert!(!l.shared.attack_held.load(Ordering::Acquire));
         assert_eq!(l.params.v(LIM_ATT), 2115);
         // Wheel: 1/128 of the range; Alt+click resets.
         l.wheel(x, y, 1.0, Mods::default());
         assert_eq!(l.vals.plain("att"), 2193.0);
-        l.down(
-            x,
-            y,
-            Btn::Left,
-            Mods {
-                alt: true,
-                ..Mods::default()
-            },
-            false,
-        );
+        l.down(x, y, Btn::Left, Mods { alt: true, ..Mods::default() }, false);
         assert_eq!(l.vals.plain("att"), 1115.0);
         let acts = l.down(x, y, Btn::Right, Mods::default(), false);
         assert!(matches!(acts.last(), Some(Act::Menu(MenuReq::Param(id), _, _)) if id == "att"));
         l.typed("att", "5ms");
-        assert!(
-            (os_engine::effects::dynamics::time_ms(l.vals.plain("att") as i32) - 5.0).abs() < 0.01
-        );
+        assert!((os_engine::effects::dynamics::time_ms(l.vals.plain("att") as i32) - 5.0).abs() < 0.01);
     }
 
     #[test]
@@ -1426,13 +1183,7 @@ mod tests {
         l.wheel(x, y, -1.0, Mods::default());
         assert_eq!(l.vals.plain("att_curve"), 4.0);
         let h = l.hits.iter().find(|h| h.t == t).unwrap().r;
-        l.down(
-            h.right() - 2.0,
-            h.y + 2.0,
-            Btn::Left,
-            Mods::default(),
-            false,
-        );
+        l.down(h.right() - 2.0, h.y + 2.0, Btn::Left, Mods::default(), false);
         assert_eq!(l.vals.plain("att_curve"), 5.0);
         assert_eq!(l.hint, "Limiter attack curve: 5");
         // The sidechain box: "--" = none, stored in the state image.
@@ -1441,10 +1192,7 @@ mod tests {
         let (x, y) = centre(&l, &Target::Sidechain);
         l.wheel(x, y, 1.0, Mods::default());
         assert_eq!(l.sidechain(), 1);
-        assert_eq!(
-            params::byte(&l.params.raw_copy(), params::SIDECHAIN_BYTE),
-            1
-        );
+        assert_eq!(params::byte(&l.params.raw_copy(), params::SIDECHAIN_BYTE), 1);
         l.wheel(x, y, -1.0, Mods::default());
         l.wheel(x, y, -1.0, Mods::default());
         assert_eq!(l.sidechain(), 0);
@@ -1467,13 +1215,7 @@ mod tests {
         // A fresh instance shows LIMIT with every layer, at the middle speed.
         assert_eq!(view_from(&params::default_state()), ViewState::default());
         let mut b = params::default_state();
-        store_view(
-            &mut b,
-            &ViewState {
-                speed: 1.0,
-                ..ViewState::default()
-            },
-        );
+        store_view(&mut b, &ViewState { speed: 1.0, ..ViewState::default() });
         assert_eq!(view_from(&b).speed, 1.0);
     }
 
@@ -1561,11 +1303,7 @@ mod tests {
         let mut l = logic();
         let db = |l: &mut Logic, y: f32| {
             l.moved(300.0, y, Mods::default());
-            l.hint
-                .split("dB")
-                .next()
-                .and_then(|s| s.parse::<f32>().ok())
-                .unwrap()
+            l.hint.split("dB").next().and_then(|s| s.parse::<f32>().ok()).unwrap()
         };
         // FL's hints, word for word, the bottom row's included (not −∞).
         for (y, want) in [
@@ -1587,18 +1325,10 @@ mod tests {
     #[test]
     #[ignore]
     fn render_pages() {
-        let Some(dir) = std::env::var_os("LIMITER_PNG") else {
-            return;
-        };
+        let Some(dir) = std::env::var_os("LIMITER_PNG") else { return };
         let mut l = logic();
         let (rate, len) = (44100.0, 352.0);
-        let input: Vec<f32> = (0..44100 * 5)
-            .map(|i| {
-                ((i as f64 / rate * 2.0).fract() < 0.3) as u8 as f32
-                    * 1.6
-                    * (i as f64 * 0.05).sin() as f32
-            })
-            .collect();
+        let input: Vec<f32> = (0..44100 * 5).map(|i| ((i as f64 / rate * 2.0).fract() < 0.3) as u8 as f32 * 1.6 * (i as f64 * 0.05).sin() as f32).collect();
         let mut d = os_engine::effects::dynamics::Dynamics::new(rate, DEFAULTS, 0);
         d.set_meter(len as usize);
         for c in input.chunks(512) {
@@ -1624,8 +1354,7 @@ mod tests {
             for (o, p) in pm.data_mut().chunks_mut(4).zip(&px) {
                 o.copy_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]);
             }
-            pm.save_png(std::path::Path::new(&dir).join(format!("limiter_{page}.png")))
-                .unwrap();
+            pm.save_png(std::path::Path::new(&dir).join(format!("limiter_{page}.png"))).unwrap();
         }
     }
 
@@ -1645,10 +1374,7 @@ mod tests {
         assert_eq!(l.hint, "0.0dB 1.00");
         for (t, want) in [
             (Target::Knob("gain".into()), "Gain: 0.0dB  1.00"),
-            (
-                Target::Knob("g_thres".into()),
-                "Noise threshold: -INFdB  0.00",
-            ),
+            (Target::Knob("g_thres".into()), "Noise threshold: -INFdB  0.00"),
             (Target::Knob("rel".into()), "Limiter release time: 85.53ms"),
             (Target::Store, "Copy to B"),
             (Target::Speed, "Scrolling speed"),

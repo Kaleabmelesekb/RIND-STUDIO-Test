@@ -43,26 +43,14 @@ pub struct Panel {
 }
 
 fn trim(s: &str, n: usize) -> String {
-    if s.chars().count() <= n {
-        s.to_string()
-    } else {
-        s.chars().take(n - 1).collect::<String>() + "…"
-    }
+    if s.chars().count() <= n { s.to_string() } else { s.chars().take(n - 1).collect::<String>() + "…" }
 }
 
 impl Panel {
     pub fn new(params: Arc<FxParams>) -> Arc<dyn Extension> {
         let category = FX[fx_at(params.v(FX_SETTING))].category;
-        let st = St {
-            page: 0,
-            category,
-            acts: Vec::new(),
-            view: None,
-        };
-        Arc::new(Panel {
-            params,
-            st: Mutex::new(st),
-        })
+        let st = St { page: 0, category, acts: Vec::new(), view: None };
+        Arc::new(Panel { params, st: Mutex::new(st) })
     }
 
     /// Effect `index` with its parameters at its defaults: the sound hears it at once and the host is told.
@@ -92,9 +80,7 @@ impl Extension for Panel {
     fn click(&self, x: f32, y: f32, ctx: Option<&Arc<dyn GuiContext>>) -> bool {
         let act = {
             let Ok(st) = self.st.lock() else { return false };
-            let Some(&(_, act)) = st.acts.iter().rev().find(|(r, _)| r.contains(x, y)) else {
-                return false;
-            };
+            let Some(&(_, act)) = st.acts.iter().rev().find(|(r, _)| r.contains(x, y)) else { return false };
             act
         };
         match act {
@@ -109,13 +95,7 @@ impl Extension for Panel {
         true
     }
 
-    fn render(
-        &self,
-        c: &mut Canvas,
-        m: &dyn Model,
-        state: &ViewState,
-        _hint: &str,
-    ) -> Option<Vec<Hit>> {
+    fn render(&self, c: &mut Canvas, m: &dyn Model, state: &ViewState, _hint: &str) -> Option<Vec<Hit>> {
         let current = fx_at(m.plain(IDS[FX_SETTING]).round() as i32);
         let fx = &FX[current];
         let (page, category, texts) = {
@@ -133,23 +113,12 @@ impl Extension for Panel {
             }
             (st.page, st.category, texts)
         };
-        let mut ui = Ui {
-            c,
-            m,
-            st: state,
-            hits: Vec::new(),
-            acts: Vec::new(),
-        };
+        let mut ui = Ui { c, m, st: state, hits: Vec::new(), acts: Vec::new() };
         ui.c.begin_frame(None);
         ui.c.clear(plug::BG);
         ui.lcd(fx);
         for (i, name) in TABS.iter().enumerate() {
-            ui.button(
-                Rect::new(568.0 + 98.0 * i as f32, 8.0, 92.0, 60.0),
-                name,
-                Act::Page(i),
-                page == i,
-            );
+            ui.button(Rect::new(568.0 + 98.0 * i as f32, 8.0, 92.0, 60.0), name, Act::Page(i), page == i);
         }
         match page {
             0 => ui.sound(fx, &texts),
@@ -178,19 +147,11 @@ impl Ui<'_> {
 
     fn state(&self, r: Rect, t: &Target) -> State {
         let pressed = self.st.pressed.as_ref() == Some(t);
-        State {
-            hover: !pressed && self.hover(r),
-            pressed,
-            ..State::NORMAL
-        }
+        State { hover: !pressed && self.hover(r), pressed, ..State::NORMAL }
     }
 
     fn button(&mut self, r: Rect, label: &str, act: Act, on: bool) {
-        let st = State {
-            hover: self.hover(r),
-            on,
-            ..State::NORMAL
-        };
+        let st = State { hover: self.hover(r), on, ..State::NORMAL };
         let ink = lemon::plug_button(self.c, r, 6.0, st);
         self.c.text_center(Font::new(12).bold(), r, ink, label);
         self.acts.push((r, act));
@@ -199,24 +160,8 @@ impl Ui<'_> {
     fn card(&mut self, r: Rect, heading: &str) {
         lemon::plug_panel(self.c, r);
         let w = lemon::spaced_width(self.c, LABEL, heading, 2.0);
-        lemon::spaced(
-            self.c,
-            LABEL,
-            r.x + 12.0,
-            r.y + 7.0,
-            plug::DIM,
-            heading,
-            2.0,
-        );
-        self.c.fill_rect(
-            Rect::span(
-                r.x + 12.0 + w + 8.0,
-                r.right() - 10.0,
-                r.y + 13.0,
-                r.y + 14.0,
-            ),
-            Color::rgb(0x3c3c3c),
-        );
+        lemon::spaced(self.c, LABEL, r.x + 12.0, r.y + 7.0, plug::DIM, heading, 2.0);
+        self.c.fill_rect(Rect::span(r.x + 12.0 + w + 8.0, r.right() - 10.0, r.y + 13.0, r.y + 14.0), Color::rgb(0x3c3c3c));
     }
 
     /// The display: the effect, its category and what it is, and the steps to the neighbours.
@@ -225,11 +170,9 @@ impl Ui<'_> {
         lemon::plug_well(self.c, r, 6.0);
         let glow = Color::rgb(0xb7e36a);
         let dim = Color::rgb(0x7f9a54);
-        self.c
-            .text(Font::new(20).bold(), r.x + 14.0, r.y + 6.0, glow, fx.name);
+        self.c.text(Font::new(20).bold(), r.x + 14.0, r.y + 6.0, glow, fx.name);
         let sub = format!("{}  {}", CATEGORIES[fx.category].to_uppercase(), fx.what);
-        self.c
-            .text(CAP, r.x + 16.0, r.y + 38.0, dim, &trim(&sub, 78));
+        self.c.text(CAP, r.x + 16.0, r.y + 38.0, dim, &trim(&sub, 78));
         self.button(Rect::new(484.0, 8.0, 36.0, 60.0), "<", Act::Step(-1), false);
         self.button(Rect::new(524.0, 8.0, 36.0, 60.0), ">", Act::Step(1), false);
     }
@@ -240,29 +183,9 @@ impl Ui<'_> {
         let target = Target::Knob(id.to_string());
         let hr = Rect::new(cx - r - 4.0, cy - r - 4.0, 2.0 * r + 8.0, 2.0 * r + 8.0);
         let st = self.state(hr, &target);
-        lemon::dial(
-            self.c,
-            cx,
-            cy,
-            r,
-            3.2,
-            self.m.norm(id),
-            false,
-            brand::MAIN,
-            st,
-        );
-        self.c.text_center(
-            CAP,
-            Rect::new(cx - 60.0, cy - r - 19.0, 120.0, 13.0),
-            plug::DIM,
-            &trim(&caption.to_uppercase(), 16),
-        );
-        self.c.text_center(
-            LABEL,
-            Rect::new(cx - 60.0, cy + r + 5.0, 120.0, 13.0),
-            brand::MAIN,
-            &trim(text, 18),
-        );
+        lemon::dial(self.c, cx, cy, r, 3.2, self.m.norm(id), false, brand::MAIN, st);
+        self.c.text_center(CAP, Rect::new(cx - 60.0, cy - r - 19.0, 120.0, 13.0), plug::DIM, &trim(&caption.to_uppercase(), 16));
+        self.c.text_center(LABEL, Rect::new(cx - 60.0, cy + r + 5.0, 120.0, 13.0), brand::MAIN, &trim(text, 18));
         self.hits.push(Hit { r: hr, t: target });
     }
 
@@ -281,47 +204,21 @@ impl Ui<'_> {
             let (row, col) = (k / 5, k % 5);
             let cx = 83.0 + 149.0 * col as f32;
             let cy = 170.0 + 150.0 * row as f32;
-            self.knob(
-                k,
-                cx,
-                cy,
-                30.0,
-                name,
-                texts.get(k).map_or("", |s| s.as_str()),
-            );
+            self.knob(k, cx, cy, 30.0, name, texts.get(k).map_or("", |s| s.as_str()));
         }
     }
 
     fn effects(&mut self, category: usize, current: usize) {
         for (i, name) in CATEGORIES.iter().enumerate() {
             let (row, col) = (i / 7, i % 7);
-            let r = Rect::new(
-                8.0 + 107.0 * col as f32,
-                76.0 + 30.0 * row as f32,
-                101.0,
-                26.0,
-            );
-            self.button(
-                r,
-                &trim(&name.to_uppercase(), 11),
-                Act::Category(i),
-                category == i,
-            );
+            let r = Rect::new(8.0 + 107.0 * col as f32, 76.0 + 30.0 * row as f32, 101.0, 26.0);
+            self.button(r, &trim(&name.to_uppercase(), 11), Act::Category(i), category == i);
         }
         self.card(Rect::new(8.0, 172.0, 744.0, 290.0), "EFFECTS");
         let mut n = 0;
-        for (i, fx) in FX
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| f.category == category)
-        {
+        for (i, fx) in FX.iter().enumerate().filter(|(_, f)| f.category == category) {
             let (row, col) = (n / 4, n % 4);
-            let r = Rect::new(
-                18.0 + 182.0 * col as f32,
-                196.0 + 34.0 * row as f32,
-                176.0,
-                30.0,
-            );
+            let r = Rect::new(18.0 + 182.0 * col as f32, 196.0 + 34.0 * row as f32, 176.0, 30.0);
             self.button(r, &trim(fx.name, 18), Act::Fx(i), i == current);
             n += 1;
         }

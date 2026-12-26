@@ -70,12 +70,8 @@ pub struct Fft {
 impl Fft {
     pub fn new(n: usize) -> Fft {
         let n = n.next_power_of_two().max(2);
-        let cos = (0..n / 2)
-            .map(|k| (-2.0 * std::f64::consts::PI * k as f64 / n as f64).cos() as f32)
-            .collect();
-        let sin = (0..n / 2)
-            .map(|k| (-2.0 * std::f64::consts::PI * k as f64 / n as f64).sin() as f32)
-            .collect();
+        let cos = (0..n / 2).map(|k| (-2.0 * std::f64::consts::PI * k as f64 / n as f64).cos() as f32).collect();
+        let sin = (0..n / 2).map(|k| (-2.0 * std::f64::consts::PI * k as f64 / n as f64).sin() as f32).collect();
         Fft { n, cos, sin }
     }
 
@@ -175,10 +171,7 @@ impl Analyzer {
             re: Vec::new(),
             im: Vec::new(),
             meter: [FLOOR_DB; 2],
-            hold: [Hold {
-                db: FLOOR_DB,
-                age: 0.0,
-            }; 2],
+            hold: [Hold { db: FLOOR_DB, age: 0.0 }; 2],
             ball: Default::default(),
             meter_mode: -1,
             silent: 1e9,
@@ -242,8 +235,7 @@ impl Analyzer {
     // ---- Spectrum
 
     fn spectrum(&mut self, st: &State, new: usize) {
-        let hop = ((st.spectrum_length.clamp(500, 10000) as f32 / 100_000.0) * self.rate).max(1.0)
-            as usize;
+        let hop = ((st.spectrum_length.clamp(500, 10000) as f32 / 100_000.0) * self.rate).max(1.0) as usize;
         self.since_column += new;
         let size = 2 * bands(st.spectrum_res);
         if self.fft.len() != size {
@@ -313,11 +305,7 @@ impl Analyzer {
                     let a = (-1.0 / (0.005 * rate)).exp();
                     for i in n - new..n {
                         let x = f64::from(h[i]).abs();
-                        b.env = if x > b.env {
-                            x
-                        } else {
-                            a * b.env + (1.0 - a) * x
-                        };
+                        b.env = if x > b.env { x } else { a * b.env + (1.0 - a) * x };
                         peak = peak.max(b.env);
                     }
                     peak
@@ -366,19 +354,12 @@ impl Analyzer {
             let db = db.max(FLOOR_DB);
             // The shown level rises at once and falls at the decay speed.
             let fall = decay_db_per_s(st.meter_decay) * dt;
-            self.meter[c] = if db >= self.meter[c] {
-                db
-            } else {
-                (self.meter[c] - fall).max(db)
-            };
+            self.meter[c] = if db >= self.meter[c] { db } else { (self.meter[c] - fall).max(db) };
             let hold = &mut self.hold[c];
             hold.age += dt;
             let held = st.meter_hold.clamp(0, NEVER);
             if self.meter[c] >= hold.db || held == 0 {
-                *hold = Hold {
-                    db: self.meter[c],
-                    age: 0.0,
-                };
+                *hold = Hold { db: self.meter[c], age: 0.0 };
             } else if held < NEVER && hold.age * 1000.0 > held as f32 {
                 hold.db = (hold.db - fall).max(self.meter[c]);
             }
@@ -393,9 +374,7 @@ impl Analyzer {
         let n = ((st.vector_length.clamp(500, 5000) as f32 / 100_000.0) * self.rate) as usize;
         let n = n.clamp(2, HISTORY);
         let len = self.l.len();
-        (len - n..len)
-            .map(|i| ((self.r[i] - self.l[i]) * 0.5, (self.l[i] + self.r[i]) * 0.5))
-            .collect()
+        (len - n..len).map(|i| ((self.r[i] - self.l[i]) * 0.5, (self.l[i] + self.r[i]) * 0.5)).collect()
     }
 
     /// Fade after silence: 1 (shown) down to 0, over half a second once the signal has been silent for the fade time.
@@ -419,10 +398,7 @@ fn weigh(x: f64, kind: u8, rate: f64, z: &mut [[f64; 2]; 2]) -> f64 {
     let stages = if kind == 1 {
         // A-weighting as a high-pass pair at 20.6 Hz and 107.7 / 737.9 Hz poles, low-pass at 12.2 kHz: approximated
         // by a 2nd-order high-pass at 200 Hz (Q 0.5) and a 2nd-order low-pass at 12.2 kHz.
-        [
-            biquad(rate, 200.0, 0.5, false),
-            biquad(rate, 12200.0, 0.5, true),
-        ]
+        [biquad(rate, 200.0, 0.5, false), biquad(rate, 12200.0, 0.5, true)]
     } else {
         // K-weighting: the 1500 Hz +4 dB shelf as a gentle peak, then a 38 Hz high-pass.
         [shelf(rate, 1500.0, 4.0), biquad(rate, 38.0, 0.5, false)]
@@ -444,11 +420,7 @@ fn biquad(rate: f64, f: f64, q: f64, low: bool) -> (f64, f64, f64, f64, f64) {
     let (s, c) = w.sin_cos();
     let alpha = s / (2.0 * q);
     let a0 = 1.0 + alpha;
-    let (b0, b1, b2) = if low {
-        ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0)
-    } else {
-        ((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0)
-    };
+    let (b0, b1, b2) = if low { ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0) } else { ((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0) };
     (b0 / a0, b1 / a0, b2 / a0, -2.0 * c / a0, (1.0 - alpha) / a0)
 }
 
@@ -473,9 +445,7 @@ mod tests {
     use super::*;
 
     fn sine(f: f32, amp: f32, n: usize, rate: f32) -> Vec<f32> {
-        (0..n)
-            .map(|i| amp * (2.0 * std::f32::consts::PI * f * i as f32 / rate).sin())
-            .collect()
+        (0..n).map(|i| amp * (2.0 * std::f32::consts::PI * f * i as f32 / rate).sin()).collect()
     }
 
     #[test]
@@ -489,10 +459,7 @@ mod tests {
 
     #[test]
     fn a_full_scale_sine_reads_zero_db_in_its_band() {
-        let st = State {
-            natural: false,
-            ..State::new_default()
-        };
+        let st = State { natural: false, ..State::new_default() };
         let mut a = Analyzer::new(44100.0);
         let x = sine(1000.0, 1.0, 8192, 44100.0);
         a.push(&st, &x, &x, 0.1);
@@ -517,10 +484,7 @@ mod tests {
 
     #[test]
     fn rms_of_a_sine_reads_its_peak() {
-        let st = State {
-            meter_mode: 2,
-            ..State::new_default()
-        };
+        let st = State { meter_mode: 2, ..State::new_default() };
         let mut a = Analyzer::new(44100.0);
         let x = sine(441.0, 0.5, 44100, 44100.0);
         a.push(&st, &x, &x, 1.0);

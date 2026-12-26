@@ -9,8 +9,8 @@
 // spec: plugins/lemon-soundfont.md §1, §4
 
 use std::collections::BTreeMap;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::RwLock;
 
 use nih_plug::prelude::*;
 
@@ -32,12 +32,7 @@ pub struct FontParams {
 
 impl Default for FontParams {
     fn default() -> Self {
-        FontParams {
-            raw: RwLock::new(default_state()),
-            raw_version: AtomicU64::new(0),
-            path: RwLock::default(),
-            mode: RwLock::new(None),
-        }
+        FontParams { raw: RwLock::new(default_state()), raw_version: AtomicU64::new(0), path: RwLock::default(), mode: RwLock::new(None) }
     }
 }
 
@@ -64,11 +59,7 @@ unsafe impl Params for FontParams {
 
     fn serialize_fields(&self) -> BTreeMap<String, String> {
         let hex = self.raw.read().map(|b| hex(&b)).unwrap_or_default();
-        let path = self
-            .path
-            .read()
-            .map(|p| serde_json::to_string(&*p).unwrap_or_default())
-            .unwrap_or_default();
+        let path = self.path.read().map(|p| serde_json::to_string(&*p).unwrap_or_default()).unwrap_or_default();
         let mode = self.mode.read().map(|m| mode_name(*m)).unwrap_or_default();
         BTreeMap::from([
             (STATE_FIELD.to_string(), format!("\"{hex}\"")),
@@ -78,18 +69,10 @@ unsafe impl Params for FontParams {
     }
 
     fn deserialize_fields(&self, serialized: &BTreeMap<String, String>) {
-        if let Some(bytes) = serialized
-            .get(STATE_FIELD)
-            .and_then(|s| from_hex(s.trim_matches('"')))
-        {
+        if let Some(bytes) = serialized.get(STATE_FIELD).and_then(|s| from_hex(s.trim_matches('"'))) {
             self.set_raw(bytes);
         }
-        if let (Some(p), Ok(mut sp)) = (
-            serialized
-                .get(PATH_FIELD)
-                .and_then(|s| serde_json::from_str::<String>(s).ok()),
-            self.path.write(),
-        ) {
+        if let (Some(p), Ok(mut sp)) = (serialized.get(PATH_FIELD).and_then(|s| serde_json::from_str::<String>(s).ok()), self.path.write()) {
             *sp = p;
         }
         if let (Some(m), Ok(mut sm)) = (serialized.get(MODE_FIELD), self.mode.write()) {
@@ -107,10 +90,7 @@ impl FontParams {
     }
 
     pub fn raw_copy(&self) -> Vec<u8> {
-        self.raw
-            .read()
-            .map(|b| b.clone())
-            .unwrap_or_else(|_| default_state())
+        self.raw.read().map(|b| b.clone()).unwrap_or_else(|_| default_state())
     }
 
     pub fn state(&self) -> State {
@@ -120,13 +100,7 @@ impl FontParams {
     /// The mode the voices play in: the chosen one, else the one the stored state's version implies (the 32-bit
     /// player's version 2 → classic, a later version → modern).
     pub fn mode(&self) -> Mode {
-        self.mode.read().ok().and_then(|m| *m).unwrap_or_else(|| {
-            if self.state().version() <= 2 {
-                Mode::Classic
-            } else {
-                Mode::Modern
-            }
-        })
+        self.mode.read().ok().and_then(|m| *m).unwrap_or_else(|| if self.state().version() <= 2 { Mode::Classic } else { Mode::Modern })
     }
 
     pub fn set_mode(&self, m: Mode) {
@@ -139,20 +113,13 @@ impl FontParams {
     /// The font file to open: the given one, else the stored path.
     pub fn font_file(&self) -> String {
         let given = self.path.read().map(|p| p.clone()).unwrap_or_default();
-        if given.is_empty() {
-            self.state().path()
-        } else {
-            given
-        }
+        if given.is_empty() { self.state().path() } else { given }
     }
 }
 
 fn from_hex(s: &str) -> Option<Vec<u8>> {
     (s.len() % 2 == 0).then_some(())?;
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
-        .collect()
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
 }
 
 fn hex(b: &[u8]) -> String {
@@ -166,14 +133,8 @@ pub fn default_state() -> Vec<u8> {
 /// The plugin's own saved state (nih-plug JSON with the u64 length prefix of its CLAP state) for a channel's saved
 /// state `fl` (a new instance's when empty) and the font file to open for it.
 pub fn plugin_state_from_fl(fl: &[u8], path: &str) -> Vec<u8> {
-    let b = if fl.is_empty() {
-        default_state()
-    } else {
-        fl.to_vec()
-    };
-    let path =
-        serde_json::to_string(&serde_json::to_string(path).unwrap_or_else(|_| "\"\"".into()))
-            .unwrap_or_default();
+    let b = if fl.is_empty() { default_state() } else { fl.to_vec() };
+    let path = serde_json::to_string(&serde_json::to_string(path).unwrap_or_else(|_| "\"\"".into())).unwrap_or_default();
     let state = format!(
         "{{\"version\":\"{}\",\"params\":{{}},\"fields\":{{\"{STATE_FIELD}\":\"\\\"{}\\\"\",\"{PATH_FIELD}\":{path},\"{MODE_FIELD}\":\"\\\"\\\"\"}}}}",
         env!("CARGO_PKG_VERSION"),
@@ -188,12 +149,7 @@ pub fn plugin_state_from_fl(fl: &[u8], path: &str) -> Vec<u8> {
 pub fn fl_from_plugin_state(blob: &[u8]) -> Option<Vec<u8>> {
     let (_, json) = os_hostlink::state::json(blob);
     let v: serde_json::Value = serde_json::from_str(std::str::from_utf8(json).ok()?).ok()?;
-    from_hex(
-        v.get("fields")?
-            .get(STATE_FIELD)?
-            .as_str()?
-            .trim_matches('"'),
-    )
+    from_hex(v.get("fields")?.get(STATE_FIELD)?.as_str()?.trim_matches('"'))
 }
 
 /// The font path a saved state stores.
@@ -214,12 +170,7 @@ mod tests {
         assert_eq!(fl_from_plugin_state(&blob), Some(st.clone()));
         let json = std::str::from_utf8(&blob[8..]).unwrap();
         let v: serde_json::Value = serde_json::from_str(json).unwrap();
-        let fields: BTreeMap<String, String> = v["fields"]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
-            .collect();
+        let fields: BTreeMap<String, String> = v["fields"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
         let p = FontParams::default();
         p.deserialize_fields(&fields);
         assert_eq!(p.raw_copy(), st);

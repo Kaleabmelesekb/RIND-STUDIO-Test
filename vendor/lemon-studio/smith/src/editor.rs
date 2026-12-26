@@ -19,11 +19,11 @@ use os_dsp::curve::{Curve, MAP, SYNCED};
 use os_plugkit::MenuDef;
 use os_ui::kit::menu::{Mark, MenuItem, MenuStyle};
 
-use crate::SmithParams;
 use crate::ctl::{self, Field, Flag};
 use crate::state::*;
 use crate::synth::Patch;
 use crate::view::{self, CurveId, Target, ViewState};
+use crate::SmithParams;
 
 pub struct SmithEditor {
     pub params: Arc<SmithParams>,
@@ -52,33 +52,18 @@ impl SmithEditor {
 }
 
 impl Editor for SmithEditor {
-    fn spawn(
-        &self,
-        parent: ParentWindowHandle,
-        context: Arc<dyn GuiContext>,
-    ) -> Box<dyn Any + Send> {
+    fn spawn(&self, parent: ParentWindowHandle, context: Arc<dyn GuiContext>) -> Box<dyn Any + Send> {
         let scale = f32::from_bits(self.scale.load(Ordering::Relaxed));
         let (params, keys) = (self.params.clone(), self.no_keys.clone());
         match parent {
             #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(
-                hwnd,
-                scale,
-                params,
-                keys,
-                context,
-                self.hwnd.clone(),
-            )),
+            ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(hwnd, scale, params, keys, context, self.hwnd.clone())),
             #[cfg(any(target_os = "linux", all(feature = "embed", not(target_os = "macos"))))]
-            ParentWindowHandle::X11Window(window) => {
-                Box::new(gui::open(window, scale, params, keys, context, &self.slot))
-            }
+            ParentWindowHandle::X11Window(window) => Box::new(gui::open(window, scale, params, keys, context, &self.slot)),
             #[cfg(target_os = "macos")]
             ParentWindowHandle::AppKitNsView(v) => {
                 let scale = os_plugkit::gui::backing_scale(v as usize);
-                Box::new(gui::open(
-                    v as usize, scale, params, keys, context, &self.slot,
-                ))
+                Box::new(gui::open(v as usize, scale, params, keys, context, &self.slot))
             }
             _ => {
                 let _ = (context, scale, params, keys);
@@ -284,12 +269,7 @@ pub struct Logic {
 impl Logic {
     pub fn new(params: Arc<SmithParams>, no_keys: Arc<AtomicBool>) -> Self {
         // As Ogun opens: on the impulse EQ, with Slide on.
-        let view = ViewState {
-            no_keys: no_keys.load(Ordering::Relaxed),
-            target: ARTS + M_IMPULSE,
-            tools: [false, false, false, true],
-            ..ViewState::default()
-        };
+        let view = ViewState { no_keys: no_keys.load(Ordering::Relaxed), target: ARTS + M_IMPULSE, tools: [false, false, false, true], ..ViewState::default() };
         let mut l = Logic {
             params,
             st: State::default(),
@@ -323,12 +303,7 @@ impl Logic {
 
     fn reload(&mut self) {
         self.version = self.params.state_version.load(Ordering::Acquire);
-        let bytes = self
-            .params
-            .state
-            .read()
-            .map(|s| s.0.clone())
-            .unwrap_or_default();
+        let bytes = self.params.state.read().map(|s| s.0.clone()).unwrap_or_default();
         self.st = crate::state_of(&bytes);
         self.pending = false;
     }
@@ -337,13 +312,8 @@ impl Logic {
     /// has to repaint.
     pub fn poll(&mut self) -> bool {
         self.flush();
-        let playing = self
-            .params
-            .playing
-            .each_ref()
-            .map(|a| a.load(Ordering::Relaxed));
-        let keys =
-            std::mem::replace(&mut self.view.playing, playing) != playing && !self.view.no_keys;
+        let playing = self.params.playing.each_ref().map(|a| a.load(Ordering::Relaxed));
+        let keys = std::mem::replace(&mut self.view.playing, playing) != playing && !self.view.no_keys;
         if self.params.state_version.load(Ordering::Acquire) != self.version {
             self.reload();
             return true;
@@ -374,9 +344,7 @@ impl Logic {
             return;
         }
         // The state was replaced meanwhile: show that one.
-        if !self.params.stored(self.version, self.st.to_bytes())
-            || !self.params.play(self.version, Patch::new(self.st.clone()))
-        {
+        if !self.params.stored(self.version, self.st.to_bytes()) || !self.params.play(self.version, Patch::new(self.st.clone())) {
             self.reload();
         } else {
             self.made += 1;
@@ -421,14 +389,7 @@ impl Logic {
 
     /// A time and level on the snap tool's grid (when it is on).
     fn snapped(&self, t: f64, l: f32, span: f64) -> (f64, f32) {
-        if self.view.tools[2] {
-            (
-                (t / span * SNAP_T).round() * span / SNAP_T,
-                (l * SNAP_L).round() / SNAP_L,
-            )
-        } else {
-            (t, l)
-        }
+        if self.view.tools[2] { ((t / span * SNAP_T).round() * span / SNAP_T, (l * SNAP_L).round() / SNAP_L) } else { (t, l) }
     }
 
     /// `Point 5/7:2:517`, the level as the right part: times are half seconds (`s:ms`), `bar:beat:tick` when
@@ -436,30 +397,18 @@ impl Logic {
     fn point_hint(&self, i: usize) -> String {
         let id = self.curve_id();
         let c = self.curve(id);
-        let Some(p) = c.points.get(i) else {
-            return String::new();
-        };
+        let Some(p) = c.points.get(i) else { return String::new() };
         let t = edit::times(c)[i];
         let time = if c.kind == MAP {
             format!("{}%", (t * 100.0).round())
         } else if c.flags & SYNCED != 0 {
             let ticks = (t * 96.0).round() as i64;
-            format!(
-                "{:03}:{:02}:{:03}",
-                ticks / 384 + 1,
-                ticks / 96 % 4 + 1,
-                ticks % 96
-            )
+            format!("{:03}:{:02}:{:03}", ticks / 384 + 1, ticks / 96 % 4 + 1, ticks % 96)
         } else {
             let ms = (t * 500.0).floor() as i64;
             format!("{}:{:03}", ms / 1000, ms % 1000)
         };
-        format!(
-            "Point {}/{}:{time}\t{}",
-            i + 1,
-            c.points.len(),
-            Self::level_hint(id, p.level)
-        )
+        format!("Point {}/{}:{time}\t{}", i + 1, c.points.len(), Self::level_hint(id, p.level))
     }
 
     /// A point's level as its target shows it: a bipolar target (and every LFO) signed.
@@ -477,48 +426,27 @@ impl Logic {
     }
 
     pub fn hit(&self, x: f32, y: f32) -> Option<Target> {
-        self.hits
-            .iter()
-            .rev()
-            .find(|h| h.r.contains(x, y))
-            .map(|h| h.t.clone())
+        self.hits.iter().rev().find(|h| h.r.contains(x, y)).map(|h| h.t.clone())
     }
 
     /// The hint of a target.
     fn hint_for(&self, t: Option<&Target>) -> String {
         match t {
             None | Some(Target::CurveArea) | Some(Target::Cover) => String::new(),
-            Some(Target::Knob(f)) | Some(Target::Steps(f)) | Some(Target::Switch(f)) => {
-                ctl::hint(&self.st, *f)
-            }
+            Some(Target::Knob(f)) | Some(Target::Steps(f)) | Some(Target::Switch(f)) => ctl::hint(&self.st, *f),
             Some(Target::Choice(f, v)) => format!("{}: {}", ctl::name(*f), ctl::text(*f, *v)),
-            Some(Target::Pad) => format!(
-                "{} / {}",
-                ctl::hint(&self.st, Field::Int(MOD_X)),
-                ctl::text(Field::Int(MOD_Y), ctl::shown(&self.st, Field::Int(MOD_Y)))
-            ),
-            Some(Target::TargetBox) => format!(
-                "Editor target: {}",
-                view::TARGET_NAMES[self.view.target.min(view::TARGETS - 1)]
-            ),
+            Some(Target::Pad) => format!("{} / {}", ctl::hint(&self.st, Field::Int(MOD_X)), ctl::text(Field::Int(MOD_Y), ctl::shown(&self.st, Field::Int(MOD_Y)))),
+            Some(Target::TargetBox) => format!("Editor target: {}", view::TARGET_NAMES[self.view.target.min(view::TARGETS - 1)]),
             Some(Target::PartBox) => {
                 let at = self.view.target.min(view::TARGETS - 1);
-                let p = if let CurveId::Part(_, p) = self.curve_id() {
-                    p
-                } else {
-                    0
-                };
+                let p = if let CurveId::Part(_, p) = self.curve_id() { p } else { 0 };
                 format!("Editor part: {}", view::part_name(at, p))
             }
             Some(Target::Comb) => ctl::hint(&self.st, self.comb_field()),
             Some(Target::EqType(b)) => ctl::hint(&self.st, Field::EqType(*b)),
             Some(Target::Point(i)) => self.point_hint(*i),
             Some(Target::Tension(i)) => {
-                let t = self
-                    .curve(self.curve_id())
-                    .points
-                    .get(*i)
-                    .map_or(0.0, |p| p.tension);
+                let t = self.curve(self.curve_id()).points.get(*i).map_or(0.0, |p| p.tension);
                 format!("Point {} to {} tension\t{}%", i, i + 1, (t * 100.0).round())
             }
             Some(Target::CurveOptions) => "Curve options".into(),
@@ -546,9 +474,7 @@ impl Logic {
 
     pub fn down(&mut self, x: f32, y: f32, btn: Btn, m: Mods, dbl: bool) -> Vec<Act> {
         self.view.mouse = Some((x, y));
-        let Some(t) = self.hit(x, y) else {
-            return vec![];
-        };
+        let Some(t) = self.hit(x, y) else { return vec![] };
         let mut acts = vec![Act::Repaint];
         let resettable = match &t {
             Target::Knob(f) | Target::Steps(f) => Some(*f),
@@ -565,9 +491,7 @@ impl Logic {
             }
             (Target::Header(0), Btn::Left) => self.random_preset(self.random.wrapping_add(1)),
             (Target::Header(1), Btn::Left) => acts.push(Act::Menu(MenuReq::Options, x, y)),
-            (Target::Switch(f), Btn::Left) => {
-                self.set(*f, ctl::toggled(*f, ctl::get(&self.st, *f)))
-            }
+            (Target::Switch(f), Btn::Left) => self.set(*f, ctl::toggled(*f, ctl::get(&self.st, *f))),
             (Target::Choice(f, v), Btn::Left) => self.set(*f, *v),
             (Target::Pad, Btn::Left) => {
                 self.drag = Some(Drag::Pad);
@@ -575,15 +499,10 @@ impl Logic {
                 acts.push(Act::Capture);
                 self.pad_to(x, y);
             }
-            (Target::TargetBox, Btn::Left | Btn::Right) => {
-                acts.push(Act::Menu(MenuReq::Target, x, y))
-            }
+            (Target::TargetBox, Btn::Left | Btn::Right) => acts.push(Act::Menu(MenuReq::Target, x, y)),
             (Target::PartBox, Btn::Left | Btn::Right) => acts.push(Act::Menu(MenuReq::Part, x, y)),
             (Target::Comb, Btn::Left | Btn::Right) => acts.push(Act::Menu(MenuReq::Comb, x, y)),
-            (Target::EqType(b), Btn::Left) => self.set(
-                Field::EqType(*b),
-                (ctl::shown(&self.st, Field::EqType(*b)) + 1) % 3,
-            ),
+            (Target::EqType(b), Btn::Left) => self.set(Field::EqType(*b), (ctl::shown(&self.st, Field::EqType(*b)) + 1) % 3),
             (Target::EqType(b), Btn::Right) => acts.push(Act::Menu(MenuReq::EqType(*b), x, y)),
             (Target::Point(i), Btn::Left) => {
                 let span = view::curve_span(self.curve(id));
@@ -605,14 +524,11 @@ impl Logic {
                 self.view.pressed = Some(t.clone());
                 acts.push(Act::Lock);
             }
-            (Target::Tension(i), Btn::Middle) => {
-                self.edit_curve(id, |c| edit::set_tension(c, *i, 0.0))
-            }
+            (Target::Tension(i), Btn::Middle) => self.edit_curve(id, |c| edit::set_tension(c, *i, 0.0)),
             // A right click on empty space adds a point there.
             (Target::CurveArea, Btn::Right) if !self.frozen(id) => {
                 let span = view::curve_span(self.curve(id));
-                let (t, l) =
-                    self.snapped(view::x_to_t(x, span).min(span), view::y_to_level(y), span);
+                let (t, l) = self.snapped(view::x_to_t(x, span).min(span), view::y_to_level(y), span);
                 self.edit_curve(id, |c| {
                     edit::insert_point(c, if c.kind == MAP { t.min(1.0 - 1e-3) } else { t }, l);
                 });
@@ -629,9 +545,7 @@ impl Logic {
             }
             (_, Btn::Left) if m.alt && resettable.is_some() => self.reset(resettable.unwrap()),
             (_, Btn::Middle) if resettable.is_some() => self.reset(resettable.unwrap()),
-            (Target::Steps(f), Btn::Left) if dbl => {
-                acts.push(Act::TypeIn(TypeTarget::Param(*f), x, y))
-            }
+            (Target::Steps(f), Btn::Left) if dbl => acts.push(Act::TypeIn(TypeTarget::Param(*f), x, y)),
             (Target::Knob(f), Btn::Left) => {
                 self.drag = Some(Drag::Value(*f, ctl::shown(&self.st, *f) as f32));
                 self.view.pressed = Some(t.clone());
@@ -642,9 +556,7 @@ impl Logic {
                 self.view.pressed = Some(t.clone());
                 acts.push(Act::Lock);
             }
-            (Target::Knob(f) | Target::Steps(f), Btn::Right) => {
-                acts.push(Act::Menu(MenuReq::Param(*f), x, y))
-            }
+            (Target::Knob(f) | Target::Steps(f), Btn::Right) => acts.push(Act::Menu(MenuReq::Param(*f), x, y)),
             _ => {}
         }
         self.hint = self.hint_for(Some(&t));
@@ -670,8 +582,7 @@ impl Logic {
             Some(Drag::Tension(i, sign)) => {
                 let id = self.curve_id();
                 let g = if m.ctrl { FINE_DRAG } else { 1.0 };
-                let t = self.curve(id).points.get(i).map_or(0.0, |p| p.tension)
-                    - sign * dy * g / TENSION_PX;
+                let t = self.curve(id).points.get(i).map_or(0.0, |p| p.tension) - sign * dy * g / TENSION_PX;
                 self.edit_curve(id, |c| edit::set_tension(c, i, t));
             }
             _ => return vec![],
@@ -682,9 +593,7 @@ impl Logic {
     }
 
     pub fn up(&mut self, _btn: Btn) -> Vec<Act> {
-        let Some(d) = self.drag.take() else {
-            return vec![];
-        };
+        let Some(d) = self.drag.take() else { return vec![] };
         self.view.pressed = None;
         self.view.span = None;
         let mut acts = vec![Act::Repaint];
@@ -717,11 +626,7 @@ impl Logic {
                     if self.view.key != Some(k) {
                         let old = self.view.key.replace(k);
                         self.hint = view::key_name(k);
-                        return old
-                            .map(|o| Act::Note(o, false))
-                            .into_iter()
-                            .chain([Act::Note(k, true), Act::Repaint])
-                            .collect();
+                        return old.map(|o| Act::Note(o, false)).into_iter().chain([Act::Note(k, true), Act::Repaint]).collect();
                     }
                 }
             }
@@ -742,9 +647,7 @@ impl Logic {
 
     /// Wheel: 1/32 of the range per notch (at least one step); spinners one step; switches and choices step.
     pub fn wheel(&mut self, x: f32, y: f32, notches: f32, _m: Mods) -> Vec<Act> {
-        let Some(t) = self.hit(x, y) else {
-            return vec![];
-        };
+        let Some(t) = self.hit(x, y) else { return vec![] };
         let d = notches.signum() as i32;
         match &t {
             Target::Knob(f) => {
@@ -758,15 +661,9 @@ impl Logic {
                 let f = self.comb_field();
                 self.set(f, ctl::shown(&self.st, f) - d);
             }
-            Target::EqType(b) => self.set(
-                Field::EqType(*b),
-                ctl::shown(&self.st, Field::EqType(*b)) - d,
-            ),
+            Target::EqType(b) => self.set(Field::EqType(*b), ctl::shown(&self.st, Field::EqType(*b)) - d),
             // Both boxes wrap, the wheel going down steps to the next.
-            Target::TargetBox => {
-                self.view.target =
-                    (self.view.target as i32 - d).rem_euclid(view::TARGETS as i32) as usize
-            }
+            Target::TargetBox => self.view.target = (self.view.target as i32 - d).rem_euclid(view::TARGETS as i32) as usize,
             Target::PartBox => {
                 let at = self.view.target.min(view::TARGETS - 1);
                 let parts = view::parts_of(at);
@@ -789,10 +686,7 @@ impl Logic {
                 m.add(MenuItem::item("Reset"), Cmd::Reset(*f));
                 m.sep(Cmd::None);
                 m.add(MenuItem::item("Copy value"), Cmd::CopyValue(*f));
-                m.add(
-                    MenuItem::item("Paste value").enabled(self.copied.is_some()),
-                    Cmd::PasteValue(*f),
-                );
+                m.add(MenuItem::item("Paste value").enabled(self.copied.is_some()), Cmd::PasteValue(*f));
                 m.add(MenuItem::item("Enter value..."), Cmd::TypeIn(*f));
                 m
             }
@@ -806,33 +700,20 @@ impl Logic {
                         _ if i == ARTS => m.head("Timbre equalization", Cmd::None),
                         _ => {}
                     }
-                    m.add(
-                        MenuItem::item(name).mark(Mark::Radio(self.view.target == i)),
-                        Cmd::Target(i),
-                    );
+                    m.add(MenuItem::item(name).mark(Mark::Radio(self.view.target == i)), Cmd::Target(i));
                 }
                 m
             }
             MenuReq::Part => {
                 let at = self.view.target.min(view::TARGETS - 1);
                 let mut m = MenuDef::new(MenuStyle::Context);
-                let shown = if let CurveId::Part(_, p) = self.curve_id() {
-                    p
-                } else {
-                    0
-                };
+                let shown = if let CurveId::Part(_, p) = self.curve_id() { p } else { 0 };
                 let parts = view::parts_of(at);
                 if parts.is_empty() {
-                    m.add(
-                        MenuItem::item(view::part_name(at, 0)).mark(Mark::Radio(true)),
-                        Cmd::None,
-                    );
+                    m.add(MenuItem::item(view::part_name(at, 0)).mark(Mark::Radio(true)), Cmd::None);
                 }
                 for &p in parts {
-                    m.add(
-                        MenuItem::item(view::part_name(at, p)).mark(Mark::Radio(shown == p)),
-                        Cmd::Part(p),
-                    );
+                    m.add(MenuItem::item(view::part_name(at, p)).mark(Mark::Radio(shown == p)), Cmd::Part(p));
                 }
                 m
             }
@@ -840,9 +721,7 @@ impl Logic {
                 let f = self.comb_field();
                 Self::radios(f, &ctl::COMB_NAMES, ctl::get(&self.st, f))
             }
-            MenuReq::EqType(b) => {
-                Self::radios(Field::EqType(*b), &ctl::EQ_TYPES, self.st.eq_types[*b])
-            }
+            MenuReq::EqType(b) => Self::radios(Field::EqType(*b), &ctl::EQ_TYPES, self.st.eq_types[*b]),
             MenuReq::Point(id, i) => self.point_menu(*id, *i),
             MenuReq::Curve(id) => self.curve_menu(*id),
         }
@@ -850,23 +729,14 @@ impl Logic {
 
     /// The comb of the final map the articulator editor shows.
     fn comb_field(&self) -> Field {
-        Field::Comb(
-            self.view
-                .target
-                .min(view::TARGETS - 1)
-                .saturating_sub(ARTS)
-                .min(FINALS - 1),
-        )
+        Field::Comb(self.view.target.min(view::TARGETS - 1).saturating_sub(ARTS).min(FINALS - 1))
     }
 
     fn radios(f: Field, names: &[&str], on: i32) -> MenuDef<Cmd> {
         let mut m = MenuDef::new(MenuStyle::Context);
         m.head(&ctl::name(f), Cmd::None);
         for (v, l) in names.iter().enumerate() {
-            m.add(
-                MenuItem::item(l).mark(Mark::Radio(on == v as i32)),
-                Cmd::Set(f, v as i32),
-            );
+            m.add(MenuItem::item(l).mark(Mark::Radio(on == v as i32)), Cmd::Set(f, v as i32));
         }
         m
     }
@@ -875,10 +745,7 @@ impl Logic {
     fn options_menu(&self) -> MenuDef<Cmd> {
         let check = |m: &mut MenuDef<Cmd>, f: Flag, l: &str| {
             let on = ctl::get(&self.st, Field::Flag(f)) != 0;
-            m.add(
-                MenuItem::item(l).mark(Mark::Check(on)),
-                Cmd::Toggle(Field::Flag(f)),
-            );
+            m.add(MenuItem::item(l).mark(Mark::Check(on)), Cmd::Toggle(Field::Flag(f)));
         };
         let off = |m: &mut MenuDef<Cmd>, l: &str| {
             m.add(MenuItem::item(l).enabled(false), Cmd::None);
@@ -886,23 +753,13 @@ impl Logic {
         let mut m = MenuDef::new(MenuStyle::Context);
         m.add(MenuItem::item("Copy preset"), Cmd::CopyPreset);
         let held = PRESET_CLIP.lock().map(|c| c.is_some()).unwrap_or(false);
-        m.add(
-            MenuItem::item("Paste preset").enabled(held),
-            Cmd::PastePreset,
-        );
+        m.add(MenuItem::item("Paste preset").enabled(held), Cmd::PastePreset);
         m.sep(Cmd::None);
         m.add(MenuItem::item("Generate random preset"), Cmd::Random);
-        m.add(
-            MenuItem::item("Enter random preset number..."),
-            Cmd::RandomNumber,
-        );
+        m.add(MenuItem::item("Enter random preset number..."), Cmd::RandomNumber);
         m.sep(Cmd::None);
         let mut fx = MenuDef::new(MenuStyle::Context);
-        for (l, on, none) in [
-            ("Unison", Fx::Unison(true), Fx::Unison(false)),
-            ("Chorus", Fx::Chorus(true), Fx::Chorus(false)),
-            ("Reverb", Fx::Reverb(true), Fx::Reverb(false)),
-        ] {
+        for (l, on, none) in [("Unison", Fx::Unison(true), Fx::Unison(false)), ("Chorus", Fx::Chorus(true), Fx::Chorus(false)), ("Reverb", Fx::Reverb(true), Fx::Reverb(false))] {
             let mut sub = MenuDef::new(MenuStyle::Context);
             sub.add(MenuItem::item("Default"), Cmd::Effect(on));
             sub.add(MenuItem::item("None"), Cmd::Effect(none));
@@ -914,30 +771,19 @@ impl Logic {
         check(&mut tone, Flag::Porta, "Portamento");
         check(&mut tone, Flag::PortaVariable, "Variable time");
         check(&mut tone, Flag::OneVoice, "Limit to 1 voice per key");
-        let mut limit = Self::radios(
-            Field::PortaLimit,
-            &ctl::PORTA_LIMITS,
-            i32::from(self.st.porta_limit),
-        );
+        let mut limit = Self::radios(Field::PortaLimit, &ctl::PORTA_LIMITS, i32::from(self.st.porta_limit));
         limit.sep(Cmd::None);
         tone.submenu("Limit", limit, Cmd::None);
         tone.head("Processing quality", Cmd::None);
         for (v, l) in ctl::QUALITY_NAMES.iter().enumerate() {
-            tone.add(
-                MenuItem::item(l).mark(Mark::Radio(self.st.quality == v as i32)),
-                Cmd::Set(Field::Quality, v as i32),
-            );
+            tone.add(MenuItem::item(l).mark(Mark::Radio(self.st.quality == v as i32)), Cmd::Set(Field::Quality, v as i32));
         }
         tone.sep(Cmd::None);
         off(&mut tone, "Key");
         off(&mut tone, "Velocity");
         m.submenu("Tone", tone, Cmd::None);
         m.sep(Cmd::None);
-        check(
-            &mut m,
-            Flag::LinkRelease,
-            "Link timbre release to volume decay",
-        );
+        check(&mut m, Flag::LinkRelease, "Link timbre release to volume decay");
         check(&mut m, Flag::NaturalScale, "Natural EQ mapping scale");
         check(&mut m, Flag::NaturalWeight, "Natural EQ mapping weighting");
         check(&mut m, Flag::AutoLoudness, "Auto loudness");
@@ -954,50 +800,27 @@ impl Logic {
         let cmd = |k| Cmd::Curve(id, k);
         let mut m = MenuDef::new(MenuStyle::Context);
         m.head(&format!("Point {}/{}", i + 1, c.points.len()), Cmd::None);
-        m.add(
-            MenuItem::item("Delete").enabled(i > 0 && c.points.len() > 2),
-            cmd(CurveCmd::Delete(i)),
-        );
+        m.add(MenuItem::item("Delete").enabled(i > 0 && c.points.len() > 2), cmd(CurveCmd::Delete(i)));
         m.head("Mode", Cmd::None);
         for (l, v) in POINT_MODES {
-            m.add(
-                MenuItem::item(l).mark(Mark::Radio(p.mode == v)),
-                cmd(CurveCmd::Mode(i, v)),
-            );
+            m.add(MenuItem::item(l).mark(Mark::Radio(p.mode == v)), cmd(CurveCmd::Mode(i, v)));
         }
         if c.kind != MAP {
             m.head("Arpeggiator break", Cmd::None);
             for (v, l) in ["None", "Previous", "Same", "Next"].into_iter().enumerate() {
-                m.add(
-                    MenuItem::item(l).mark(Mark::Radio(p.step == v as u8)),
-                    cmd(CurveCmd::Break(i, v as u8)),
-                );
+                m.add(MenuItem::item(l).mark(Mark::Radio(p.step == v as u8)), cmd(CurveCmd::Break(i, v as u8)));
             }
         }
-        let marks = [
-            ("Decay", c.decay),
-            ("Loop start", c.loop_start),
-            ("Sustain / loop end", c.sustain),
-        ];
+        let marks = [("Decay", c.decay), ("Loop start", c.loop_start), ("Sustain / loop end", c.sustain)];
         if (0..3).any(|k| edit::keeps_marker(c, k)) {
             m.head("ADSR section", Cmd::None);
-            for (k, (l, at)) in marks
-                .into_iter()
-                .enumerate()
-                .filter(|(k, _)| edit::keeps_marker(c, *k))
-            {
-                m.add(
-                    MenuItem::item(l).mark(Mark::Check(at == i as i32)),
-                    cmd(CurveCmd::Marker(i, k)),
-                );
+            for (k, (l, at)) in marks.into_iter().enumerate().filter(|(k, _)| edit::keeps_marker(c, *k)) {
+                m.add(MenuItem::item(l).mark(Mark::Check(at == i as i32)), cmd(CurveCmd::Marker(i, k)));
             }
         }
         m.sep(Cmd::None);
         m.add(MenuItem::item("Copy value"), cmd(CurveCmd::CopyLevel(i)));
-        m.add(
-            MenuItem::item("Paste value").enabled(self.level_clip.is_some()),
-            cmd(CurveCmd::PasteLevel(i)),
-        );
+        m.add(MenuItem::item("Paste value").enabled(self.level_clip.is_some()), cmd(CurveCmd::PasteLevel(i)));
         m.add(MenuItem::item("Enter value..."), cmd(CurveCmd::TypeIn(i)));
         m
     }
@@ -1009,34 +832,19 @@ impl Logic {
         let mut m = MenuDef::new(MenuStyle::Context);
         m.head("State", Cmd::None);
         m.add(MenuItem::item("Copy state"), cmd(CurveCmd::CopyState));
-        m.add(
-            MenuItem::item("Paste state")
-                .enabled(self.curve_clip.as_ref().is_some_and(|s| s.kind == c.kind)),
-            cmd(CurveCmd::PasteState),
-        );
+        m.add(MenuItem::item("Paste state").enabled(self.curve_clip.as_ref().is_some_and(|s| s.kind == c.kind)), cmd(CurveCmd::PasteState));
         m.head("Tools", Cmd::None);
-        m.add(
-            MenuItem::item("Make all loop").enabled(edit::keeps_marker(c, 1)),
-            cmd(CurveCmd::AllLoop),
-        );
+        m.add(MenuItem::item("Make all loop").enabled(edit::keeps_marker(c, 1)), cmd(CurveCmd::AllLoop));
         m.add(MenuItem::item("Flip vertically"), cmd(CurveCmd::Flip));
         m.add(MenuItem::item("Normalize levels"), cmd(CurveCmd::Normalize));
-        m.add(
-            MenuItem::item("Smooth up abrupt changes"),
-            cmd(CurveCmd::SmoothAbrupt),
-        );
-        m.add(
-            MenuItem::item("Turn all points smooth"),
-            cmd(CurveCmd::AllSmooth),
-        );
+        m.add(MenuItem::item("Smooth up abrupt changes"), cmd(CurveCmd::SmoothAbrupt));
+        m.add(MenuItem::item("Turn all points smooth"), cmd(CurveCmd::AllSmooth));
         m
     }
 
     fn curve_cmd(&mut self, id: CurveId, k: CurveCmd) {
         match k {
-            CurveCmd::CopyLevel(i) => {
-                self.level_clip = self.curve(id).points.get(i).map(|p| p.level)
-            }
+            CurveCmd::CopyLevel(i) => self.level_clip = self.curve(id).points.get(i).map(|p| p.level),
             CurveCmd::CopyState => self.curve_clip = Some(self.curve(id).clone()),
             CurveCmd::TypeIn(_) => {}
             k => {
@@ -1076,13 +884,11 @@ impl Logic {
         match fx {
             Fx::Unison(true) => self.st.ints[U_ORD..=U_PHS].copy_from_slice(&d.ints[U_ORD..=U_PHS]),
             Fx::Unison(false) => self.st.ints[U_ORD] = 1,
-            Fx::Chorus(true) => self.st.ints[crate::state::CHORUS..crate::state::CHORUS + 7]
-                .copy_from_slice(&d.ints[crate::state::CHORUS..crate::state::CHORUS + 7]),
+            Fx::Chorus(true) => self.st.ints[crate::state::CHORUS..crate::state::CHORUS + 7].copy_from_slice(&d.ints[crate::state::CHORUS..crate::state::CHORUS + 7]),
             Fx::Chorus(false) => self.st.ints[crate::state::CHORUS] = 0,
             Fx::Reverb(on) => {
                 if on {
-                    self.st.ints[crate::state::REVERB..crate::state::REVERB + 9]
-                        .copy_from_slice(&d.ints[crate::state::REVERB..crate::state::REVERB + 9]);
+                    self.st.ints[crate::state::REVERB..crate::state::REVERB + 9].copy_from_slice(&d.ints[crate::state::REVERB..crate::state::REVERB + 9]);
                 }
                 self.st.reverb_on = on;
             }
@@ -1121,9 +927,7 @@ impl Logic {
             Cmd::RandomNumber => return vec![Act::TypeIn(TypeTarget::Random, x, y)],
             Cmd::Effect(fx) => self.effect(fx),
             Cmd::About => self.view.info = true,
-            Cmd::Curve(id, CurveCmd::TypeIn(i)) => {
-                return vec![Act::TypeIn(TypeTarget::Point(id, i), x, y)];
-            }
+            Cmd::Curve(id, CurveCmd::TypeIn(i)) => return vec![Act::TypeIn(TypeTarget::Point(id, i), x, y)],
             Cmd::Curve(id, k) => self.curve_cmd(id, k),
         }
         vec![Act::Repaint]
@@ -1132,12 +936,7 @@ impl Logic {
     pub fn value_text(&self, t: &TypeTarget) -> String {
         match *t {
             TypeTarget::Param(f) => ctl::text(f, ctl::shown(&self.st, f)),
-            TypeTarget::Point(id, i) => self
-                .curve(id)
-                .points
-                .get(i)
-                .map(|p| edit::level_text(p.level))
-                .unwrap_or_default(),
+            TypeTarget::Point(id, i) => self.curve(id).points.get(i).map(|p| edit::level_text(p.level)).unwrap_or_default(),
             TypeTarget::Random => self.random.to_string(),
         }
     }
@@ -1173,15 +972,8 @@ impl Logic {
 
     /// Paints the editor; `hint` is drawn when the host does not show it.
     pub fn paint(&mut self, c: &mut os_ui::Canvas) {
-        let hint = if self.hosted {
-            String::new()
-        } else {
-            self.hint.clone()
-        };
-        let model = view::Model {
-            st: &self.st,
-            version: env!("CARGO_PKG_VERSION"),
-        };
+        let hint = if self.hosted { String::new() } else { self.hint.clone() };
+        let model = view::Model { st: &self.st, version: env!("CARGO_PKG_VERSION") };
         self.hits = view::paint(c, &model, &self.view, &hint);
     }
 }
@@ -1192,8 +984,8 @@ impl Logic {
 #[cfg(windows)]
 mod win32 {
     use std::ffi::c_void;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::Arc;
 
     use nih_plug::prelude::GuiContext;
     use os_plugkit::win::{self as pw, CursorLock};
@@ -1203,14 +995,12 @@ mod win32 {
     use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
-    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     use super::{Act, Btn, Logic, Mods};
-    use crate::SmithParams;
     use crate::view;
+    use crate::SmithParams;
 
     const TIMER: usize = 1;
 
@@ -1248,14 +1038,7 @@ mod win32 {
         Mods { ctrl, shift, alt }
     }
 
-    pub fn open(
-        parent: *mut c_void,
-        scale: f32,
-        params: Arc<SmithParams>,
-        no_keys: Arc<AtomicBool>,
-        ctx: Arc<dyn GuiContext>,
-        slot: Arc<AtomicIsize>,
-    ) -> Handle {
+    pub fn open(parent: *mut c_void, scale: f32, params: Arc<SmithParams>, no_keys: Arc<AtomicBool>, ctx: Arc<dyn GuiContext>, slot: Arc<AtomicIsize>) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let logic = Logic::new(params, no_keys);
         let px = |v: u32| (v as f32 * scale).round() as u32;
@@ -1299,11 +1082,7 @@ mod win32 {
 
     unsafe fn state(hwnd: HWND) -> Option<&'static mut Win> {
         let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
-        if p.is_null() {
-            None
-        } else {
-            Some(unsafe { &mut *p })
-        }
+        if p.is_null() { None } else { Some(unsafe { &mut *p }) }
     }
 
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -1324,9 +1103,7 @@ mod win32 {
                 }
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
-            let Some(w) = state(hwnd) else {
-                return DefWindowProcW(hwnd, msg, wp, lp);
-            };
+            let Some(w) = state(hwnd) else { return DefWindowProcW(hwnd, msg, wp, lp) };
             if msg == os_hostlink::message() {
                 return w.host_link(wp, lp);
             }
@@ -1340,8 +1117,7 @@ mod win32 {
                     w.poll();
                     0
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK
-                | WM_MBUTTONDOWN => {
+                WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN => {
                     SetFocus(hwnd);
                     let (x, y) = w.mouse(lp);
                     let btn = match msg {
@@ -1355,20 +1131,13 @@ mod win32 {
                 }
                 WM_MOUSEMOVE => {
                     if !w.tracking {
-                        let mut tme = TRACKMOUSEEVENT {
-                            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                            dwFlags: TME_LEAVE,
-                            hwndTrack: hwnd,
-                            dwHoverTime: 0,
-                        };
+                        let mut tme = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
                         TrackMouseEvent(&mut tme);
                         w.tracking = true;
                     }
                     if let Some((dx, dy)) = w.lock.delta() {
                         if dx != 0 || dy != 0 {
-                            let acts =
-                                w.logic
-                                    .delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
+                            let acts = w.logic.delta(dx as f32 / w.scale, dy as f32 / w.scale, mods());
                             w.run(acts);
                         }
                         return 0;
@@ -1406,10 +1175,7 @@ mod win32 {
                     let mut r: RECT = std::mem::zeroed();
                     GetWindowRect(hwnd, &mut r);
                     let (sx, sy) = pw::xy(lp);
-                    let (x, y) = (
-                        (sx - r.left) as f32 / w.scale,
-                        (sy - r.top) as f32 / w.scale,
-                    );
+                    let (x, y) = ((sx - r.left) as f32 / w.scale, (sy - r.top) as f32 / w.scale);
                     let notches = ((wp >> 16) & 0xffff) as u16 as i16 as f32 / 120.0;
                     let acts = w.logic.wheel(x, y, notches, mods());
                     w.run(acts);
@@ -1467,9 +1233,7 @@ mod win32 {
                     Act::Menu(req, x, y) => {
                         let def = self.logic.menu(&req);
                         let (sx, sy) = self.screen(x, y);
-                        if let Some(cmd) =
-                            pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale)
-                        {
+                        if let Some(cmd) = pw::popup(self.hwnd, sx, sy, &def, &self.palette, self.scale) {
                             let acts = self.logic.pick(&req, cmd, x, y);
                             self.run(acts);
                         }
@@ -1484,11 +1248,7 @@ mod win32 {
                         repaint = true;
                     }
                     Act::Note(k, on) => {
-                        let ans = os_hostlink::to_host(
-                            self.hwnd as isize,
-                            os_hostlink::Cmd::Note,
-                            os_hostlink::pack_note(k, 100, on),
-                        );
+                        let ans = os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Note, os_hostlink::pack_note(k, 100, on));
                         if ans != 1 {
                             if let Ok(mut q) = self.logic.params.previews.lock() {
                                 q.push((k, on));
@@ -1511,17 +1271,7 @@ mod win32 {
             let h = (self.logic.height() as f32 * self.scale).round() as u32;
             self.size.1 = h;
             self.canvas.resize(self.size.0, h, self.scale);
-            unsafe {
-                SetWindowPos(
-                    self.hwnd,
-                    std::ptr::null_mut(),
-                    0,
-                    0,
-                    self.size.0 as i32,
-                    h as i32,
-                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-                )
-            };
+            unsafe { SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, self.size.0 as i32, h as i32, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE) };
             if self.logic.hosted {
                 os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Changed, 0);
             } else {
@@ -1532,9 +1282,7 @@ mod win32 {
         /// Answers the host (spec `plugins/host-link.md`): one page, the hint line. Unknown commands return 0.
         unsafe fn host_link(&mut self, wp: WPARAM, lp: LPARAM) -> LRESULT {
             use os_hostlink::{Cmd, PageIcon};
-            let Some(cmd) = Cmd::from_usize(wp) else {
-                return 0;
-            };
+            let Some(cmd) = Cmd::from_usize(wp) else { return 0 };
             match cmd {
                 Cmd::Hello => {
                     self.logic.hosted = true;
@@ -1552,14 +1300,7 @@ mod win32 {
                     }
                     1
                 }
-                Cmd::Changed
-                | Cmd::Note
-                | Cmd::Automate
-                | Cmd::Audio
-                | Cmd::Resizable
-                | Cmd::SetSize
-                | Cmd::Notes
-                | Cmd::Edited => 0,
+                Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize | Cmd::Notes | Cmd::Edited => 0,
             }
         }
 
@@ -1576,8 +1317,8 @@ mod win32 {
 
 #[cfg(any(target_os = "linux", target_os = "macos", feature = "embed"))]
 mod gui {
-    use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
 
     use nih_plug::prelude::GuiContext;
     use os_hostlink::{Cmd, PageIcon, Peer};
@@ -1586,8 +1327,8 @@ mod gui {
     use os_ui::Canvas;
 
     use super::{Act, Btn, Logic, Mods};
-    use crate::SmithParams;
     use crate::view;
+    use crate::SmithParams;
 
     /// The editor on its GUI thread.
     struct Ed {
@@ -1614,46 +1355,17 @@ mod gui {
     /// Owns the editor thread; dropping it closes the editor.
     pub struct Handle(#[allow(dead_code)] Option<px::EditorThread>);
 
-    pub fn open(
-        parent: px::Parent,
-        scale: f32,
-        params: Arc<SmithParams>,
-        no_keys: Arc<AtomicBool>,
-        ctx: Arc<dyn GuiContext>,
-        slot: &px::Slot,
-    ) -> Handle {
+    pub fn open(parent: px::Parent, scale: f32, params: Arc<SmithParams>, no_keys: Arc<AtomicBool>, ctx: Arc<dyn GuiContext>, slot: &px::Slot) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let logic = Logic::new(params, no_keys);
         let h = logic.height();
-        let size = (
-            (view::W as f32 * scale).round() as u32,
-            (h as f32 * scale).round() as u32,
-        );
+        let size = ((view::W as f32 * scale).round() as u32, (h as f32 * scale).round() as u32);
         let wake = slot.clone();
-        let link = Peer::register(
-            parent as u64,
-            vec![PageIcon::Plugin],
-            (view::W, h),
-            move || px::notify(&wake),
-        );
+        let link = Peer::register(parent as u64, vec![PageIcon::Plugin], (view::W, h), move || px::notify(&wake));
         let peer = link.clone();
         let thread = px::spawn(parent, size, slot, move |win| {
-            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else {
-                return;
-            };
-            let ed = Ed {
-                win,
-                canvas,
-                buf: Vec::new(),
-                scale,
-                size,
-                logic,
-                palette: os_plugkit::palette(),
-                ctx,
-                last_hint: String::new(),
-                dirty: true,
-                link: peer,
-            };
+            let Ok(canvas) = Canvas::new(size.0, size.1, scale) else { return };
+            let ed = Ed { win, canvas, buf: Vec::new(), scale, size, logic, palette: os_plugkit::palette(), ctx, last_hint: String::new(), dirty: true, link: peer };
             ed.run();
         });
         if thread.is_none() {
@@ -1678,21 +1390,15 @@ mod gui {
                     Input::Tick => self.poll(),
                     Input::Down { x, y, btn: b, dbl } => {
                         let (x, y) = (x / self.scale, y / self.scale);
-                        let acts =
-                            self.logic
-                                .down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
+                        let acts = self.logic.down(x, y, btn(b), self.mods(), dbl && b == Button::Left);
                         self.act(acts);
                     }
                     Input::Move { x, y } => {
-                        let acts = self
-                            .logic
-                            .moved(x / self.scale, y / self.scale, self.mods());
+                        let acts = self.logic.moved(x / self.scale, y / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Delta { dx, dy } => {
-                        let acts = self
-                            .logic
-                            .delta(dx / self.scale, dy / self.scale, self.mods());
+                        let acts = self.logic.delta(dx / self.scale, dy / self.scale, self.mods());
                         self.act(acts);
                     }
                     Input::Up { .. } => {
@@ -1707,9 +1413,7 @@ mod gui {
                         }
                     }
                     Input::Wheel { x, y, notches } => {
-                        let acts =
-                            self.logic
-                                .wheel(x / self.scale, y / self.scale, notches, self.mods());
+                        let acts = self.logic.wheel(x / self.scale, y / self.scale, notches, self.mods());
                         self.act(acts);
                     }
                     Input::Key { .. } | Input::Drop { .. } => {}
@@ -1727,8 +1431,7 @@ mod gui {
         }
 
         fn screen(&self, x: f32, y: f32) -> (i32, i32) {
-            self.win
-                .to_root((x * self.scale) as i32, (y * self.scale) as i32)
+            self.win.to_root((x * self.scale) as i32, (y * self.scale) as i32)
         }
 
         fn poll(&mut self) {
@@ -1771,11 +1474,7 @@ mod gui {
                         self.dirty = true;
                     }
                     Act::Note(k, on) => {
-                        if self
-                            .link
-                            .to_host(Cmd::Note, os_hostlink::pack_note(k, 100, on))
-                            != 1
-                        {
+                        if self.link.to_host(Cmd::Note, os_hostlink::pack_note(k, 100, on)) != 1 {
                             if let Ok(mut q) = self.logic.params.previews.lock() {
                                 q.push((k, on));
                             }
@@ -1808,10 +1507,7 @@ mod tests {
     use super::*;
 
     fn logic() -> Logic {
-        let mut l = Logic::new(
-            Arc::new(SmithParams::default()),
-            Arc::new(AtomicBool::new(false)),
-        );
+        let mut l = Logic::new(Arc::new(SmithParams::default()), Arc::new(AtomicBool::new(false)));
         paint(&mut l);
         l
     }
@@ -1822,12 +1518,7 @@ mod tests {
     }
 
     fn centre(l: &Logic, t: &Target) -> (f32, f32) {
-        let h = l
-            .hits
-            .iter()
-            .rev()
-            .find(|h| &h.t == t)
-            .unwrap_or_else(|| panic!("no hit {t:?}"));
+        let h = l.hits.iter().rev().find(|h| &h.t == t).unwrap_or_else(|| panic!("no hit {t:?}"));
         (h.r.cx(), h.r.cy())
     }
 
@@ -1848,14 +1539,7 @@ mod tests {
     fn controls_lie_inside_the_editor() {
         let l = logic();
         for h in &l.hits {
-            assert!(
-                h.r.x >= 0.0
-                    && h.r.y >= 0.0
-                    && h.r.right() <= view::W as f32
-                    && h.r.bottom() <= view::H as f32,
-                "{:?}",
-                h
-            );
+            assert!(h.r.x >= 0.0 && h.r.y >= 0.0 && h.r.right() <= view::W as f32 && h.r.bottom() <= view::H as f32, "{:?}", h);
         }
     }
 
@@ -1866,22 +1550,10 @@ mod tests {
         for target in 0..view::TARGETS {
             l.view.target = target;
             paint(&mut l);
-            let small: Vec<_> = l
-                .hits
-                .iter()
-                .filter(|h| {
-                    !matches!(
-                        h.t,
-                        Target::Key(_) | Target::CurveArea | Target::Point(_) | Target::Tension(_)
-                    )
-                })
-                .collect();
+            let small: Vec<_> = l.hits.iter().filter(|h| !matches!(h.t, Target::Key(_) | Target::CurveArea | Target::Point(_) | Target::Tension(_))).collect();
             for (i, a) in small.iter().enumerate() {
                 for b in &small[..i] {
-                    let apart = a.r.right() <= b.r.x
-                        || b.r.right() <= a.r.x
-                        || a.r.bottom() <= b.r.y
-                        || b.r.bottom() <= a.r.y;
+                    let apart = a.r.right() <= b.r.x || b.r.right() <= a.r.x || a.r.bottom() <= b.r.y || b.r.bottom() <= a.r.y;
                     assert!(apart, "{:?} {:?} at target {target}", a, b);
                 }
             }
@@ -1895,17 +1567,11 @@ mod tests {
         let f = Field::Int(CUT);
         let t = Target::Knob(f);
         let (x, y) = centre(&l, &t);
-        assert!(
-            l.down(x, y, Btn::Left, Mods::default(), false)
-                .contains(&Act::Lock)
-        );
+        assert!(l.down(x, y, Btn::Left, Mods::default(), false).contains(&Act::Lock));
         let before = l.st.ints[CUT];
         l.delta(0.0, 25.0, Mods::default());
         assert_eq!(l.st.ints[CUT], before - 26);
-        assert!(
-            l.params.edit.lock().unwrap().is_none(),
-            "a drag's patch waits for the tick"
-        );
+        assert!(l.params.edit.lock().unwrap().is_none(), "a drag's patch waits for the tick");
         l.poll();
         assert!(l.params.edit.lock().unwrap().is_some());
         l.delta(0.0, 25.0, Mods::default());
@@ -1914,10 +1580,7 @@ mod tests {
         assert!(l.take_edit());
         assert!(!l.take_edit(), "once");
         assert_eq!(saved(&l).ints[CUT], l.st.ints[CUT]);
-        assert_eq!(
-            l.params.edit.lock().unwrap().as_ref().unwrap().1.st.ints[CUT],
-            l.st.ints[CUT]
-        );
+        assert_eq!(l.params.edit.lock().unwrap().as_ref().unwrap().1.st.ints[CUT], l.st.ints[CUT]);
     }
 
     #[test]
@@ -1926,16 +1589,7 @@ mod tests {
         let t = Target::Knob(Field::Int(LEVEL));
         l.st.ints[LEVEL] = 7;
         let (x, y) = centre(&l, &t);
-        l.down(
-            x,
-            y,
-            Btn::Left,
-            Mods {
-                alt: true,
-                ..Default::default()
-            },
-            false,
-        );
+        l.down(x, y, Btn::Left, Mods { alt: true, ..Default::default() }, false);
         assert_eq!(l.st.ints[LEVEL], State::default().ints[LEVEL]);
         l.st.ints[LEVEL] = 7;
         l.down(x, y, Btn::Middle, Mods::default(), false);
@@ -1975,14 +1629,7 @@ mod tests {
     fn parts_follow_the_target() {
         let mut l = logic();
         assert_eq!(l.curve_id(), CurveId::Final(M_IMPULSE), "as Ogun opens");
-        for (t, n) in [
-            (A_VOLUME, 6),
-            (A_CUT, 6),
-            (A_U_PITCH, 6),
-            (A_U_PHASE, 4),
-            (A_SHIFT, 4),
-            (ARTS + M_DECAY, 0),
-        ] {
+        for (t, n) in [(A_VOLUME, 6), (A_CUT, 6), (A_U_PITCH, 6), (A_U_PHASE, 4), (A_SHIFT, 4), (ARTS + M_DECAY, 0)] {
             l.pick(&MenuReq::Target, Cmd::Target(t), 0.0, 0.0);
             assert_eq!(view::parts_of(t).len(), n, "{t}");
             assert_eq!(l.menu(&MenuReq::Part).items.len(), n.max(1), "{t}");
@@ -1993,20 +1640,12 @@ mod tests {
         l.pick(&MenuReq::Target, Cmd::Target(A_PRE), 0.0, 0.0);
         assert_eq!(l.curve_id(), CurveId::Part(A_PRE, 2));
         paint(&mut l);
-        assert!(click(&mut l, &Target::PartBox).contains(&Act::Menu(
-            MenuReq::Part,
-            view::PART_BOX.cx(),
-            view::PART_BOX.cy()
-        )));
+        assert!(click(&mut l, &Target::PartBox).contains(&Act::Menu(MenuReq::Part, view::PART_BOX.cx(), view::PART_BOX.cy())));
         l.pick(&MenuReq::Part, Cmd::Part(5), 0.0, 0.0);
         assert_eq!(l.curve_id(), CurveId::Part(A_PRE, 5));
         let (x, y) = (view::PART_BOX.cx(), view::PART_BOX.cy());
         l.wheel(x, y, -1.0, Mods::default());
-        assert_eq!(
-            l.curve_id(),
-            CurveId::Part(A_PRE, 2),
-            "the wheel wraps round to the first map"
-        );
+        assert_eq!(l.curve_id(), CurveId::Part(A_PRE, 2), "the wheel wraps round to the first map");
         l.wheel(x, y, 1.0, Mods::default());
         assert_eq!(l.curve_id(), CurveId::Part(A_PRE, 5));
         let (x, y) = (view::TARGET_BOX.cx(), view::TARGET_BOX.cy());
@@ -2046,27 +1685,12 @@ mod tests {
         l.down(x, y, Btn::Right, Mods::default(), false);
         paint(&mut l);
         assert_eq!(saved(&l).finals[M_RELEASE].points.len(), n + 1);
-        let i = l
-            .hits
-            .iter()
-            .find_map(|h| {
-                if let Target::Point(i) = h.t {
-                    (h.r.contains(x, y)).then_some(i)
-                } else {
-                    None
-                }
-            })
-            .expect("a point there");
+        let i = l.hits.iter().find_map(|h| if let Target::Point(i) = h.t { (h.r.contains(x, y)).then_some(i) } else { None }).expect("a point there");
         l.down(x, y, Btn::Left, Mods::default(), false);
         l.moved(x, r.y + r.h * 0.5, Mods::default());
         l.up(Btn::Left);
         assert!((saved(&l).finals[M_RELEASE].points[i].level - 0.5).abs() < 0.01);
-        l.pick(
-            &MenuReq::Point(id, i),
-            Cmd::Curve(id, CurveCmd::Delete(i)),
-            0.0,
-            0.0,
-        );
+        l.pick(&MenuReq::Point(id, i), Cmd::Curve(id, CurveCmd::Delete(i)), 0.0, 0.0);
         assert_eq!(saved(&l).finals[M_RELEASE].points.len(), n);
     }
 
@@ -2076,22 +1700,12 @@ mod tests {
         let mut l = logic();
         let n = view::MANY_POINTS + 10;
         let mut c = flat_map(0.5);
-        c.points = (0..n)
-            .map(|k| os_dsp::curve::Point {
-                dist: if k == 0 { 0.0 } else { 1.0 / (n - 1) as f32 },
-                level: 0.25,
-                ..Default::default()
-            })
-            .collect();
+        c.points = (0..n).map(|k| os_dsp::curve::Point { dist: if k == 0 { 0.0 } else { 1.0 / (n - 1) as f32 }, level: 0.25, ..Default::default() }).collect();
         c.prepare();
         l.st.finals[M_DECAY] = c;
         l.view.target = ARTS + M_DECAY;
         paint(&mut l);
-        assert!(
-            !l.hits
-                .iter()
-                .any(|h| matches!(h.t, Target::Point(_) | Target::Tension(_)))
-        );
+        assert!(!l.hits.iter().any(|h| matches!(h.t, Target::Point(_) | Target::Tension(_))));
         let r = view::curve_inner();
         l.down(r.cx(), r.cy(), Btn::Right, Mods::default(), false);
         assert_eq!(l.st.finals[M_DECAY].points.len(), n);
@@ -2102,10 +1716,7 @@ mod tests {
         let mut l = logic();
         let t = Target::Key(60);
         let (x, y) = centre(&l, &t);
-        assert!(
-            l.down(x, y, Btn::Left, Mods::default(), false)
-                .contains(&Act::Note(60, true))
-        );
+        assert!(l.down(x, y, Btn::Left, Mods::default(), false).contains(&Act::Note(60, true)));
         let (x2, y2) = centre(&l, &Target::Key(62));
         let acts = l.moved(x2, y2, Mods::default());
         assert!(acts.contains(&Act::Note(60, false)) && acts.contains(&Act::Note(62, true)));
@@ -2143,16 +1754,7 @@ mod tests {
     #[test]
     fn menus_and_type_in() {
         let mut l = logic();
-        for req in [
-            MenuReq::Options,
-            MenuReq::Target,
-            MenuReq::Part,
-            MenuReq::Comb,
-            MenuReq::EqType(0),
-            MenuReq::Param(Field::Int(LEVEL)),
-            MenuReq::Curve(CurveId::Final(0)),
-            MenuReq::Point(CurveId::Final(0), 0),
-        ] {
+        for req in [MenuReq::Options, MenuReq::Target, MenuReq::Part, MenuReq::Comb, MenuReq::EqType(0), MenuReq::Param(Field::Int(LEVEL)), MenuReq::Curve(CurveId::Final(0)), MenuReq::Point(CurveId::Final(0), 0)] {
             l.menu(&req);
         }
         l.st.ints[RICH] = 13;
@@ -2191,9 +1793,7 @@ mod tests {
     #[test]
     #[ignore]
     fn editor_shots() {
-        let Some(dir) = std::env::var_os("OS_SHOT_DIR") else {
-            return;
-        };
+        let Some(dir) = std::env::var_os("OS_SHOT_DIR") else { return };
         let dir = std::path::PathBuf::from(dir);
         let mut l = logic();
         // 2x to look at, 1x to lay over the spec's form px.
@@ -2201,9 +1801,7 @@ mod tests {
             for (k, s) in [(2, "2x"), (1, "1x")] {
                 let mut c = os_ui::Canvas::new(view::W * k, l.height() * k, k as f32).unwrap();
                 l.paint(&mut c);
-                c.pixmap
-                    .save_png(dir.join(format!("{name}-{s}.png")))
-                    .unwrap();
+                c.pixmap.save_png(dir.join(format!("{name}-{s}.png"))).unwrap();
             }
         };
         shot(&mut l, "smith-default");

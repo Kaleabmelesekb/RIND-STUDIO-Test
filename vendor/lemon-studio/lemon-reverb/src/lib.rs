@@ -14,8 +14,8 @@ pub mod room;
 pub mod view;
 
 use std::num::NonZeroU32;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
 
 use nih_plug::prelude::*;
 use os_engine::effects::reverb::{Reverb, Settings};
@@ -31,10 +31,7 @@ pub struct Shared {
 
 impl Default for Shared {
     fn default() -> Self {
-        Shared {
-            rate: AtomicU32::new(44100),
-            editor_open: AtomicBool::new(false),
-        }
+        Shared { rate: AtomicU32::new(44100), editor_open: AtomicBool::new(false) }
     }
 }
 
@@ -84,11 +81,8 @@ impl Plugin for LemonReverb {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
-        main_input_channels: NonZeroU32::new(2),
-        main_output_channels: NonZeroU32::new(2),
-        ..AudioIOLayout::const_default()
-    }];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] =
+        &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() }];
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
     type SysExMessage = ();
@@ -99,21 +93,11 @@ impl Plugin for LemonReverb {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(editor::ReverbEditor::new(
-            self.params.clone(),
-            self.shared.clone(),
-        )))
+        Some(Box::new(editor::ReverbEditor::new(self.params.clone(), self.shared.clone())))
     }
 
-    fn initialize(
-        &mut self,
-        _layout: &AudioIOLayout,
-        config: &BufferConfig,
-        _ctx: &mut impl InitContext<Self>,
-    ) -> bool {
-        self.shared
-            .rate
-            .store(config.sample_rate as u32, Ordering::Relaxed);
+    fn initialize(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl InitContext<Self>) -> bool {
+        self.shared.rate.store(config.sample_rate as u32, Ordering::Relaxed);
         self.raw_seen = u64::MAX;
         let s = self.settings();
         self.dsp = Reverb::new(config.sample_rate.round() as u32, s, 120.0);
@@ -124,12 +108,7 @@ impl Plugin for LemonReverb {
         self.dsp.clear();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        ctx: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let s = self.settings();
         self.dsp.set(s);
         if let Some(bpm) = ctx.transport().tempo {
@@ -151,17 +130,12 @@ impl ClapPlugin for LemonReverb {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Lemon Studio's plate reverb");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Reverb,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for LemonReverb {
     const VST3_CLASS_ID: [u8; 16] = *b"LemonStudioRevrb";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Reverb];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Reverb];
 }
 
 // Built as a plugin module: the C entry points hosts look for. Linked into Lemon Studio (`linked` feature): only the
@@ -188,10 +162,7 @@ mod tests {
         params::set_field(&mut fl, 6, 0);
         let p = ReverbParams::default();
         p.set_raw(fl.clone());
-        let mut r = LemonReverb {
-            params: Arc::new(p),
-            ..LemonReverb::default()
-        };
+        let mut r = LemonReverb { params: Arc::new(p), ..LemonReverb::default() };
         // The parameter is at its default, the stored field differs: the parameter wins (it was edited).
         assert_eq!(r.settings().knobs[5], DEFAULTS[5]);
     }

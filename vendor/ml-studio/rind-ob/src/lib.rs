@@ -51,12 +51,7 @@ pub static SPEC: Spec = Spec {
     cards: &[],
     controls: &[],
     display: None,
-    mark: Mark {
-        x: 744.,
-        y: 548.,
-        anchor: 1.,
-        stacked: false,
-    },
+    mark: Mark { x: 744., y: 548., anchor: 1., stacked: false },
     hint: None,
     labels: &[],
     text,
@@ -71,11 +66,7 @@ fn logsc(n: f64, min: f64, max: f64, rolloff: f64) -> f64 {
 }
 
 fn time_text(ms: f64) -> String {
-    if ms >= 1000. {
-        format!("{:.2} s", ms / 1000.)
-    } else {
-        format!("{ms:.0} ms")
-    }
+    if ms >= 1000. { format!("{:.2} s", ms / 1000.) } else { format!("{ms:.0} ms") }
 }
 
 pub const LEGATO: [&str; 4] = ["Both", "Filter", "Amp", "Retrigger"];
@@ -98,13 +89,7 @@ pub fn priority(v: i32) -> usize {
     ((f64::from(v) / 1000. * 2.) as usize).min(2)
 }
 pub fn noise(v: i32) -> usize {
-    if v < 333 {
-        0
-    } else if v < 667 {
-        1
-    } else {
-        2
-    }
+    if v < 333 { 0 } else if v < 667 { 1 } else { 2 }
 }
 pub fn xpander(v: i32) -> i32 {
     (f64::from(v) / 1000. * 14.).round() as i32 + 1
@@ -136,16 +121,10 @@ fn text(k: usize, v: i32) -> String {
             OSC2_DETUNE => format!("{:.1} ct", logsc(n, 0.001, 0.6, 19.) * 100.),
             FILTER_CUTOFF => {
                 let hz = 440. * ((n * 120. - 45.) / 12.).exp2();
-                if hz >= 1000. {
-                    format!("{:.2} kHz", hz / 1000.)
-                } else {
-                    format!("{hz:.0} Hz")
-                }
+                if hz >= 1000. { format!("{:.2} kHz", hz / 1000.) } else { format!("{hz:.0} Hz") }
             }
             LFO1_RATE | LFO2_RATE => format!("{:.2} Hz", logsc(n, 0., 250., 3775.)),
-            FILTER_ENV_ATTACK | FILTER_ENV_DECAY | FILTER_ENV_RELEASE => {
-                time_text(logsc(n, 1., 60000., 900.))
-            }
+            FILTER_ENV_ATTACK | FILTER_ENV_DECAY | FILTER_ENV_RELEASE => time_text(logsc(n, 1., 60000., 900.)),
             AMP_ENV_ATTACK | AMP_ENV_DECAY => time_text(logsc(n, 4., 60000., 900.)),
             AMP_ENV_RELEASE => time_text(logsc(n, 8., 60000., 900.)),
             LFO1_WAVE1 | LFO1_WAVE2 | LFO1_WAVE3 | LFO2_WAVE1 | LFO2_WAVE2 | LFO2_WAVE3 => {
@@ -175,11 +154,7 @@ fn parse(k: usize, t: &str) -> Option<i32> {
         },
         b'v' => Some(voices_value(word.parse::<i32>().ok()?)),
         _ => {
-            let n = word
-                .trim_end_matches('%')
-                .parse::<f64>()
-                .ok()
-                .filter(|n| n.is_finite())?;
+            let n = word.trim_end_matches('%').parse::<f64>().ok().filter(|n| n.is_finite())?;
             Some(((n * 10.).round() as i32).clamp(s.range.0, s.range.1))
         }
     }
@@ -203,10 +178,7 @@ pub struct Ob {
 }
 impl Default for Ob {
     fn default() -> Self {
-        Self {
-            engine: Engine(std::ptr::null_mut()),
-            sent: None,
-        }
+        Self { engine: Engine(std::ptr::null_mut()), sent: None }
     }
 }
 impl Ob {
@@ -242,14 +214,7 @@ impl Synth for Ob {
         if self.engine.0.is_null() || note > 127 {
             return;
         }
-        unsafe {
-            obx_note_on(
-                self.engine.0,
-                c_int::from(note),
-                velocity.clamp(0.01, 1.),
-                0,
-            )
-        };
+        unsafe { obx_note_on(self.engine.0, c_int::from(note), velocity.clamp(0.01, 1.), 0) };
     }
     fn note_off(&mut self, _: u8, note: u8, _: Option<i32>) {
         if self.engine.0.is_null() || note > 127 {
@@ -287,14 +252,7 @@ impl Synth for Ob {
         let mut at = 0;
         while at < n {
             let len = (n - at).min(256);
-            unsafe {
-                obx_render(
-                    self.engine.0,
-                    l[at..].as_mut_ptr(),
-                    r[at..].as_mut_ptr(),
-                    len as c_int,
-                )
-            };
+            unsafe { obx_render(self.engine.0, l[at..].as_mut_ptr(), r[at..].as_mut_ptr(), len as c_int) };
             at += len;
         }
         for x in l[..n].iter_mut().chain(&mut r[..n]) {

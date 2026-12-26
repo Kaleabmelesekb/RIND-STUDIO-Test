@@ -15,17 +15,17 @@
 // lemon-transient-processor.md, lemon-chorus.md, lemon-stereo-shaper.md), plugins/plugin-formats.md
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
-pub mod editor;
-pub mod params;
-pub mod state_undo;
 pub mod tape;
+pub mod editor;
+pub mod state_undo;
+pub mod params;
 pub mod view;
 pub use os_plugkit::visibility::STOCK_DSP_CONTROLS;
 
 use std::marker::PhantomData;
 use std::num::NonZeroU32;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
 
 use nih_plug::prelude::*;
 use os_ui::{Canvas, Color, Rect};
@@ -54,46 +54,18 @@ pub struct Setting {
 pub enum Control {
     /// A Pith dial of radius `r` centred at (`cx`, `cy`), its caption under it (the value text, in lemon, when the
     /// caption is empty).
-    Knob {
-        id: &'static str,
-        cx: f32,
-        cy: f32,
-        r: f32,
-        caption: &'static str,
-        bipolar: bool,
-    },
+    Knob { id: &'static str, cx: f32, cy: f32, r: f32, caption: &'static str, bipolar: bool },
     /// A radio list: one row per value from the range's minimum, 16 px apart from `top`, a toggle at `x` and the name
     /// beside it.
-    Choice {
-        id: &'static str,
-        x: f32,
-        top: f32,
-        names: &'static [&'static str],
-    },
+    Choice { id: &'static str, x: f32, top: f32, names: &'static [&'static str] },
     /// A vertical fader over `top..bot` at `x`, its fill in `col` from the bottom (from the middle when `bipolar`),
     /// `label` over it and ticks at `marks` (normalised).
-    Fader {
-        id: &'static str,
-        x: f32,
-        top: f32,
-        bot: f32,
-        label: &'static str,
-        col: Color,
-        bipolar: bool,
-        marks: &'static [f32],
-    },
+    Fader { id: &'static str, x: f32, top: f32, bot: f32, label: &'static str, col: Color, bipolar: bool, marks: &'static [f32] },
     /// A button centred at (`cx`, `cy`) that shows the value's envelope shape; a click steps to the next value.
     Shape { id: &'static str, cx: f32, cy: f32 },
     /// A tile (Lemon Chorus's grid): its own card over `x0..x1`, `y0..y1`, a small dial at the left, the caption in a
     /// field at the top right and the value text under it.
-    Tile {
-        id: &'static str,
-        x0: f32,
-        y0: f32,
-        x1: f32,
-        y1: f32,
-        caption: &'static str,
-    },
+    Tile { id: &'static str, x0: f32, y0: f32, x1: f32, y1: f32, caption: &'static str },
 }
 
 impl Control {
@@ -221,11 +193,7 @@ pub struct Shared {
 
 impl Default for Shared {
     fn default() -> Self {
-        Shared {
-            extension: None,
-            rate: AtomicU32::new(44100),
-            editor_open: AtomicBool::new(false),
-        }
+        Shared { extension: None, rate: AtomicU32::new(44100), editor_open: AtomicBool::new(false) }
     }
 }
 
@@ -280,11 +248,8 @@ impl<K: Kind> Plugin for SmallFx<K> {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
-        main_input_channels: NonZeroU32::new(2),
-        main_output_channels: NonZeroU32::new(2),
-        ..AudioIOLayout::const_default()
-    }];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] =
+        &[AudioIOLayout { main_input_channels: NonZeroU32::new(2), main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() }];
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
     type SysExMessage = ();
@@ -295,19 +260,10 @@ impl<K: Kind> Plugin for SmallFx<K> {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(editor::FxEditor::new(
-            K::SPEC,
-            self.params.clone(),
-            self.shared.clone(),
-        )))
+        Some(Box::new(editor::FxEditor::new(K::SPEC, self.params.clone(), self.shared.clone())))
     }
 
-    fn initialize(
-        &mut self,
-        _layout: &AudioIOLayout,
-        config: &BufferConfig,
-        _ctx: &mut impl InitContext<Self>,
-    ) -> bool {
+    fn initialize(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl InitContext<Self>) -> bool {
         let rate = config.sample_rate.round() as u32;
         self.shared.rate.store(rate, Ordering::Relaxed);
         self.raw_seen = u64::MAX;
@@ -329,16 +285,9 @@ impl<K: Kind> Plugin for SmallFx<K> {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _ctx: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let s = self.settings();
-        let Some(dsp) = &mut self.dsp else {
-            return ProcessStatus::Normal;
-        };
+        let Some(dsp) = &mut self.dsp else { return ProcessStatus::Normal };
         dsp.set(&s[..K::SPEC.settings.len()]);
         let out = buffer.as_slice();
         if out.len() < 2 {
@@ -346,11 +295,7 @@ impl<K: Kind> Plugin for SmallFx<K> {
         }
         let (left, right) = out.split_at_mut(1);
         dsp.process(left[0], right[0]);
-        if K::SPEC.rings {
-            ProcessStatus::KeepAlive
-        } else {
-            ProcessStatus::Normal
-        }
+        if K::SPEC.rings { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
     }
 }
 

@@ -23,17 +23,14 @@ use os_theme::Palette;
 use os_ui::{Canvas, Rect};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
-    CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetMonitorInfoW,
-    HBITMAP, HDC, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromRect,
-    MonitorFromWindow, ScreenToClient, SelectObject,
+    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC,
+    DeleteObject, GetMonitorInfoW, HBITMAP, HDC, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromRect, MonitorFromWindow,
+    ScreenToClient, SelectObject,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
-};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::editor::{Logic, MenuReq, SeeThrough, TIMER_MS};
@@ -70,15 +67,7 @@ pub fn close(shared: &Shared) {
         if GetWindowThreadProcessId(h, std::ptr::null_mut()) == GetCurrentThreadId() {
             DestroyWindow(h);
         } else {
-            SendMessageTimeoutW(
-                h,
-                WM_CLOSE,
-                0,
-                0,
-                SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                2000,
-                std::ptr::null_mut(),
-            );
+            SendMessageTimeoutW(h, WM_CLOSE, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, std::ptr::null_mut());
         }
     }
 }
@@ -128,12 +117,7 @@ fn device(r: Rect4, scale: f32) -> RECT {
     let d = |v: i32| (v as f32 * scale).round() as i32;
     let min = (MIN_SIDE * scale).round() as i32;
     let (left, top) = (d(r[0]), d(r[1]));
-    RECT {
-        left,
-        top,
-        right: left + (d(r[2]) - left).max(min),
-        bottom: top + (d(r[3]) - top).max(min),
-    }
+    RECT { left, top, right: left + (d(r[2]) - left).max(min), bottom: top + (d(r[3]) - top).max(min) }
 }
 
 /// Device px as logical screen px.
@@ -155,16 +139,8 @@ unsafe fn on_screen(r: RECT, near: HWND) -> RECT {
         }
         let w = mi.rcWork;
         let (rw, rh) = (r.right - r.left, r.bottom - r.top);
-        let (x, y) = (
-            w.left + ((w.right - w.left) - rw).max(0) / 2,
-            w.top + ((w.bottom - w.top) - rh).max(0) / 2,
-        );
-        RECT {
-            left: x,
-            top: y,
-            right: x + rw,
-            bottom: y + rh,
-        }
+        let (x, y) = (w.left + ((w.right - w.left) - rw).max(0) / 2, w.top + ((w.bottom - w.top) - rh).max(0) / 2);
+        RECT { left: x, top: y, right: x + rw, bottom: y + rh }
     }
 }
 
@@ -179,11 +155,7 @@ unsafe fn open(params: Arc<DropParams>, shared: Arc<Shared>, scale: f32, editor:
             return;
         };
         let host = GetAncestor(editor, GA_ROOTOWNER);
-        let owner = if logic.st.on_desktop {
-            std::ptr::null_mut()
-        } else {
-            host
-        };
+        let owner = if logic.st.on_desktop { std::ptr::null_mut() } else { host };
         let mut f = Box::new(Float {
             hwnd: std::ptr::null_mut(),
             logic,
@@ -237,11 +209,7 @@ unsafe fn open(params: Arc<DropParams>, shared: Arc<Shared>, scale: f32, editor:
 
 unsafe fn state(hwnd: HWND) -> Option<&'static mut Float> {
     let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Float;
-    if p.is_null() {
-        None
-    } else {
-        Some(unsafe { &mut *p })
-    }
+    if p.is_null() { None } else { Some(unsafe { &mut *p }) }
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -276,30 +244,20 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let (x, y) = pw::xy(lp);
                 let (from, at) = (cursor(), window_rect(hwnd));
                 let grip = x >= f.size.0 - GRIP && y >= f.size.1 - GRIP;
-                f.drag = Some(if grip {
-                    Drag::Size { from, at }
-                } else {
-                    Drag::Move { from, at }
-                });
+                f.drag = Some(if grip { Drag::Size { from, at } } else { Drag::Move { from, at } });
                 SetCapture(hwnd);
                 0
             }
             WM_MOUSEMOVE => {
                 if !f.tracking {
-                    let mut tme = TRACKMOUSEEVENT {
-                        cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                        dwFlags: TME_LEAVE,
-                        hwndTrack: hwnd,
-                        dwHoverTime: 0,
-                    };
+                    let mut tme = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
                     TrackMouseEvent(&mut tme);
                     f.tracking = true;
                 }
                 f.dragged();
                 if f.drag.is_none() {
                     let (x, y) = pw::xy(lp);
-                    f.logic
-                        .point(Some((x as f32 / f.scale, y as f32 / f.scale)));
+                    f.logic.point(Some((x as f32 / f.scale, y as f32 / f.scale)));
                 }
                 0
             }
@@ -319,8 +277,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_RBUTTONUP => {
                 let p = cursor();
-                let (def, palette, scale) =
-                    (f.logic.menu(&MenuReq::Display), f.palette.clone(), f.scale);
+                let (def, palette, scale) = (f.logic.menu(&MenuReq::Display), f.palette.clone(), f.scale);
                 if let Some(cmd) = pw::popup(hwnd, p.x, p.y, &def, &palette, scale) {
                     // The window may be gone after a nested message loop: look it up again.
                     if let Some(f) = state(hwnd) {
@@ -337,10 +294,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut p = cursor();
                 ScreenToClient(hwnd, &mut p);
                 let grip = p.x >= f.size.0 - GRIP && p.y >= f.size.1 - GRIP;
-                SetCursor(LoadCursorW(
-                    std::ptr::null_mut(),
-                    if grip { IDC_SIZENWSE } else { IDC_ARROW },
-                ));
+                SetCursor(LoadCursorW(std::ptr::null_mut(), if grip { IDC_SIZENWSE } else { IDC_ARROW }));
                 1
             }
             WM_CLOSE => {
@@ -349,12 +303,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_DESTROY => {
                 KillTimer(hwnd, TIMER);
-                let _ = f.shared.float.compare_exchange(
-                    hwnd as isize,
-                    0,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                );
+                let _ = f.shared.float.compare_exchange(hwnd as isize, 0, Ordering::AcqRel, Ordering::Acquire);
                 0
             }
             _ => DefWindowProcW(hwnd, msg, wp, lp),
@@ -370,12 +319,7 @@ fn cursor() -> POINT {
 }
 
 fn window_rect(hwnd: HWND) -> RECT {
-    let mut r = RECT {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-    };
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: a plain query into a local.
     unsafe { GetWindowRect(hwnd, &mut r) };
     r
@@ -400,17 +344,7 @@ impl Float {
                 // SAFETY: our window.
                 let r = unsafe { on_screen(device(want, self.scale), self.hwnd) };
                 let size = (r.right - r.left, r.bottom - r.top);
-                unsafe {
-                    SetWindowPos(
-                        self.hwnd,
-                        std::ptr::null_mut(),
-                        r.left,
-                        r.top,
-                        size.0,
-                        size.1,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    )
-                };
+                unsafe { SetWindowPos(self.hwnd, std::ptr::null_mut(), r.left, r.top, size.0, size.1, SWP_NOZORDER | SWP_NOACTIVATE) };
                 self.set_size(size);
             }
         }
@@ -429,28 +363,12 @@ impl Float {
         let (desktop, front, solid) = want;
         // SAFETY: our window; the owner is the host's live top window.
         unsafe {
-            SetWindowLongPtrW(
-                self.hwnd,
-                GWLP_HWNDPARENT,
-                if desktop { 0 } else { self.host as isize },
-            );
+            SetWindowLongPtrW(self.hwnd, GWLP_HWNDPARENT, if desktop { 0 } else { self.host as isize });
             let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
             let through = WS_EX_TRANSPARENT as isize;
-            SetWindowLongPtrW(
-                self.hwnd,
-                GWL_EXSTYLE,
-                if solid { ex & !through } else { ex | through },
-            );
+            SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, if solid { ex & !through } else { ex | through });
             let z = if front { HWND_TOPMOST } else { HWND_NOTOPMOST };
-            SetWindowPos(
-                self.hwnd,
-                z,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
+            SetWindowPos(self.hwnd, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
     }
 
@@ -473,14 +391,7 @@ impl Float {
                 ..std::mem::zeroed()
             };
             let mut bits = std::ptr::null_mut();
-            let bitmap = CreateDIBSection(
-                self.dc,
-                &bmi,
-                DIB_RGB_COLORS,
-                &mut bits,
-                std::ptr::null_mut(),
-                0,
-            );
+            let bitmap = CreateDIBSection(self.dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
             if bitmap.is_null() || bits.is_null() {
                 return false;
             }
@@ -504,27 +415,11 @@ impl Float {
         // SAFETY: the DIB section's pixels, `w * h` of them, live as long as the bitmap; our window and DC.
         unsafe {
             let out = std::slice::from_raw_parts_mut(self.bits, n);
-            self.logic
-                .paint_see_through(&mut self.canvas, area, &mut self.buffers, out);
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
+            self.logic.paint_see_through(&mut self.canvas, area, &mut self.buffers, out);
+            let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
             let size = SIZE { cx: w, cy: h };
             let from = POINT { x: 0, y: 0 };
-            UpdateLayeredWindow(
-                self.hwnd,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                &size,
-                self.dc,
-                &from,
-                0,
-                &blend,
-                ULW_ALPHA,
-            );
+            UpdateLayeredWindow(self.hwnd, std::ptr::null_mut(), std::ptr::null(), &size, self.dc, &from, 0, &blend, ULW_ALPHA);
         }
     }
 
@@ -534,22 +429,11 @@ impl Float {
         match self.drag {
             Some(Drag::Move { from, at }) => unsafe {
                 // SAFETY: our window.
-                SetWindowPos(
-                    self.hwnd,
-                    std::ptr::null_mut(),
-                    at.left + p.x - from.x,
-                    at.top + p.y - from.y,
-                    0,
-                    0,
-                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+                SetWindowPos(self.hwnd, std::ptr::null_mut(), at.left + p.x - from.x, at.top + p.y - from.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             },
             Some(Drag::Size { from, at }) => {
                 let min = (MIN_SIDE * self.scale).round() as i32;
-                let size = (
-                    (at.right - at.left + p.x - from.x).max(min),
-                    (at.bottom - at.top + p.y - from.y).max(min),
-                );
+                let size = ((at.right - at.left + p.x - from.x).max(min), (at.bottom - at.top + p.y - from.y).max(min));
                 if self.set_size(size) {
                     self.render();
                 }

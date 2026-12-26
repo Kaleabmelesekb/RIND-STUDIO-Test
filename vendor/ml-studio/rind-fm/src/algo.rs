@@ -55,12 +55,7 @@ pub struct Graph {
 
 pub fn graph(algorithm: usize) -> Graph {
     let alg = &ALG[algorithm.min(31)];
-    let mut g = Graph {
-        carrier: [false; 6],
-        feedback_from: [false; 6],
-        feedback_to: [false; 6],
-        edges: Vec::new(),
-    };
+    let mut g = Graph { carrier: [false; 6], feedback_from: [false; 6], feedback_to: [false; 6], edges: Vec::new() };
     let mut bus: [Vec<usize>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     for (i, &f) in alg.iter().enumerate() {
         let op = 6 - i;
@@ -96,11 +91,7 @@ fn layout(g: &Graph, r: Rect, box_w: f32, box_h: f32) -> [(f32, f32); 6] {
     }
     let top = *layer.iter().max().unwrap_or(&0);
     let y_of = |l: usize| {
-        if top == 0 {
-            r.cy()
-        } else {
-            r.bottom() - box_h / 2.0 - (r.h - box_h) * l as f32 / top as f32
-        }
+        if top == 0 { r.cy() } else { r.bottom() - box_h / 2.0 - (r.h - box_h) * l as f32 / top as f32 }
     };
     let mut x = [0f32; 6];
     // The carriers across the width, in operator order; what feeds them stands over the mean of their targets.
@@ -114,17 +105,8 @@ fn layout(g: &Graph, r: Rect, box_w: f32, box_h: f32) -> [(f32, f32); 6] {
             if layer[o - 1] != l {
                 continue;
             }
-            let targets: Vec<f32> = g
-                .edges
-                .iter()
-                .filter(|e| e.0 == o)
-                .map(|e| x[e.1 - 1])
-                .collect();
-            let mean = if targets.is_empty() {
-                r.cx()
-            } else {
-                targets.iter().sum::<f32>() / targets.len() as f32
-            };
+            let targets: Vec<f32> = g.edges.iter().filter(|e| e.0 == o).map(|e| x[e.1 - 1]).collect();
+            let mean = if targets.is_empty() { r.cx() } else { targets.iter().sum::<f32>() / targets.len() as f32 };
             at.push((mean, o));
         }
         at.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -155,24 +137,10 @@ pub fn draw(c: &mut Canvas, r: Rect, algorithm: usize, ops_on: [bool; 6]) {
             let ((fx, fy), (tx, ty)) = (pos[from - 1], pos[to - 1]);
             if from == to {
                 let (x, y) = (fx + bw / 2.0, fy - bh / 2.0 + 3.0);
-                c.polyline(
-                    &[
-                        (x, y + 6.0),
-                        (x + 9.0, y + 6.0),
-                        (x + 9.0, y - 7.0),
-                        (fx + 6.0, y - 7.0),
-                        (fx + 6.0, y),
-                    ],
-                    1.6,
-                    brand::MAIN,
-                );
+                c.polyline(&[(x, y + 6.0), (x + 9.0, y + 6.0), (x + 9.0, y - 7.0), (fx + 6.0, y - 7.0), (fx + 6.0, y)], 1.6, brand::MAIN);
             } else {
                 let x = fx.max(tx) + bw / 2.0 + 9.0;
-                c.polyline(
-                    &[(fx + bw / 2.0, fy), (x, fy), (x, ty), (tx + bw / 2.0, ty)],
-                    1.6,
-                    brand::MAIN,
-                );
+                c.polyline(&[(fx + bw / 2.0, fy), (x, fy), (x, ty), (tx + bw / 2.0, ty)], 1.6, brand::MAIN);
             }
         }
     }

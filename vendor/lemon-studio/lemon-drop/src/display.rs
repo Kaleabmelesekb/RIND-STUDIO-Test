@@ -18,12 +18,7 @@ pub fn color(st: &State, k: usize, fade: f32) -> Color {
     let p = st.paints[k];
     let [r, g, b] = p.rgb();
     let q = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    Color {
-        r: q(r),
-        g: q(g),
-        b: q(b),
-        a: q(p.alpha() * fade),
-    }
+    Color { r: q(r), g: q(g), b: q(b), a: q(p.alpha() * fade) }
 }
 
 /// A gradient colour (spectrum 0 .. 4, meter 0 .. 4) with its alpha, premultiplied word as stored.
@@ -49,11 +44,7 @@ pub struct Pointer {
 pub fn window_aspect(st: &State) -> f32 {
     let [l, t, r, b] = st.window;
     let (w, h) = ((r - l) as f32, (b - t) as f32);
-    if w >= 8.0 && h >= 8.0 {
-        w / h
-    } else {
-        301.0 / 125.0
-    }
+    if w >= 8.0 && h >= 8.0 { w / h } else { 301.0 / 125.0 }
 }
 
 /// The box inside `area`: the stored window's shape, as large as fits over the room the mirror image takes under it,
@@ -67,12 +58,7 @@ pub fn box_rect(st: &State, area: Rect) -> Rect {
         h = room_h;
         w = (h * aspect).max(72.0).min(area.w);
     }
-    Rect::new(
-        (area.x + (area.w - w) / 2.0).round(),
-        area.y,
-        w.round(),
-        h.round(),
-    )
+    Rect::new((area.x + (area.w - w) / 2.0).round(), area.y, w.round(), h.round())
 }
 
 /// The mode shown: the state's, or with auto visual mode, between the oscilloscope and the meter by the stored
@@ -110,11 +96,7 @@ fn radius(st: &State) -> f32 {
 
 /// The frame's width: the bevel when the knob is on the bevel side, a thin border otherwise.
 fn frame(st: &State) -> f32 {
-    if st.bevel < 0 {
-        3.0 + (-st.bevel).min(256) as f32 / 256.0 * 9.0
-    } else {
-        6.0
-    }
+    if st.bevel < 0 { 3.0 + (-st.bevel).min(256) as f32 / 256.0 * 9.0 } else { 6.0 }
 }
 
 /// The content rect (inside the frame).
@@ -136,12 +118,7 @@ pub fn paint(c: &mut Canvas, st: &State, a: &Analyzer, area: Rect, ptr: Pointer)
         return;
     }
     if st.background {
-        c.stroke_rrect(
-            b.inset(fr / 2.0),
-            (rad - fr / 2.0).max(0.0),
-            fr,
-            color(st, BORDER, 1.0),
-        );
+        c.stroke_rrect(b.inset(fr / 2.0), (rad - fr / 2.0).max(0.0), fr, color(st, BORDER, 1.0));
         c.fill_rrect(inn, (rad - fr).max(0.0), color(st, BACKGROUND, 1.0));
         punches(c, st, inn);
         if st.bevel < 0 {
@@ -164,24 +141,12 @@ pub fn paint(c: &mut Canvas, st: &State, a: &Analyzer, area: Rect, ptr: Pointer)
         hint(c, st, a, inn, mode, x, y);
     }
     if ptr.held {
-        c.text_right(
-            Font::new(9),
-            inn.right() - 8.0,
-            inn.bottom() - 16.0,
-            color(st, LABELS, 1.0),
-            "HOLD",
-        );
+        c.text_right(Font::new(9), inn.right() - 8.0, inn.bottom() - 16.0, color(st, LABELS, 1.0), "HOLD");
     }
     c.pop_clip();
     if st.glow && st.background {
         let g = color(st, BORDER, 1.0).with_alpha(255);
-        c.stroke_rrect(
-            b.inset(0.5),
-            rad,
-            1.0,
-            g.mix(color(st, GLOW, 1.0).with_alpha(255), 0.6)
-                .with_alpha(160),
-        );
+        c.stroke_rrect(b.inset(0.5), rad, 1.0, g.mix(color(st, GLOW, 1.0).with_alpha(255), 0.6).with_alpha(160));
     }
 }
 
@@ -192,12 +157,7 @@ fn gloss(c: &mut Canvas, st: &State, r: Rect) {
     let top = color(st, REFLECTION_TOP, k.min(1.0));
     let bottom = color(st, REFLECTION_BOTTOM, 0.0);
     let g = Rect::new(r.x, r.y, r.w, (r.h * 0.62).round());
-    c.fill_rect_gradient(
-        g,
-        top,
-        top.with_alpha(0).mix(bottom, 0.0),
-        radius(st).min(8.0),
-    );
+    c.fill_rect_gradient(g, top, top.with_alpha(0).mix(bottom, 0.0), radius(st).min(8.0));
     let glass = color(st, GLASS, 1.0);
     c.fill_rect(Rect::new(r.x, g.bottom() - 1.0, r.w, 1.0), glass);
 }
@@ -207,12 +167,7 @@ fn bevel(c: &mut Canvas, st: &State, b: Rect, fr: f32, rad: f32) {
     let top = color(st, BEVEL_TOP, 1.0);
     let bottom = color(st, BEVEL_BOTTOM, 1.0);
     c.fill_rect_gradient(Rect::new(b.x, b.y, b.w, fr), bottom, top, rad.min(fr));
-    c.fill_rect_gradient(
-        Rect::new(b.x, b.bottom() - fr, b.w, fr),
-        bottom,
-        top,
-        rad.min(fr),
-    );
+    c.fill_rect_gradient(Rect::new(b.x, b.bottom() - fr, b.w, fr), bottom, top, rad.min(fr));
 }
 
 /// Decorations punched in the background: a grid of squares (positive size) or circles (negative).
@@ -248,12 +203,7 @@ fn mirror(c: &mut Canvas, st: &State, b: Rect, area: Rect, rad: f32) {
     let r = Rect::new(b.x, b.bottom() + 2.0, b.w, h - 2.0);
     let border = color(st, BORDER, k);
     c.push_clip(r);
-    c.fill_rect_gradient(
-        Rect::new(b.x, r.y, b.w, r.h),
-        border,
-        border.with_alpha(0),
-        rad,
-    );
+    c.fill_rect_gradient(Rect::new(b.x, r.y, b.w, r.h), border, border.with_alpha(0), rad);
     c.pop_clip();
 }
 
@@ -263,13 +213,7 @@ fn title(c: &mut Canvas, st: &State, r: Rect) {
     }
     let size = (st.font_height.unsigned_abs() as f32 * 0.9).clamp(8.0, 40.0) as u16;
     let f = Font::new(size);
-    c.text_right(
-        f,
-        r.right() - 8.0,
-        r.y + 6.0,
-        color(st, TITLE, 1.0),
-        &st.title_text(),
-    );
+    c.text_right(f, r.right() - 8.0, r.y + 6.0, color(st, TITLE, 1.0), &st.title_text());
 }
 
 // ---- Oscilloscope
@@ -277,44 +221,27 @@ fn title(c: &mut Canvas, st: &State, r: Rect) {
 /// The pinch: the trace's ends drawn in to the centre line over the outer tenth of the width.
 fn pinch(x: f32) -> f32 {
     let e = x.min(1.0 - x) / 0.1;
-    if e >= 1.0 {
-        1.0
-    } else {
-        0.5 - 0.5 * (std::f32::consts::PI * e.max(0.0)).cos()
-    }
+    if e >= 1.0 { 1.0 } else { 0.5 - 0.5 * (std::f32::consts::PI * e.max(0.0)).cos() }
 }
 
 fn scope(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
     let ruler = color(st, SCOPE_RULER, 1.0);
     let (cx, cy) = (r.cx(), r.cy());
     c.fill_rect(Rect::new(r.x, cy.round(), r.w, 1.0), ruler);
-    c.fill_rect(
-        Rect::new(cx.round(), r.y + r.h * 0.05, 1.0, r.h * 0.9),
-        ruler,
-    );
+    c.fill_rect(Rect::new(cx.round(), r.y + r.h * 0.05, 1.0, r.h * 0.9), ruler);
     let tick = r.h / 30.0;
     let mut k = 1.0;
     while k * tick < r.h * 0.45 {
         for s in [-1.0, 1.0] {
-            c.fill_rect(
-                Rect::new(cx - 6.0, (cy + s * k * tick).round(), 13.0, 1.0),
-                ruler.with_alpha(ruler.a / 2),
-            );
+            c.fill_rect(Rect::new(cx - 6.0, (cy + s * k * tick).round(), 13.0, 1.0), ruler.with_alpha(ruler.a / 2));
         }
         k += 1.0;
     }
     for s in [-1.0, 1.0] {
-        c.fill_rect(
-            Rect::new(cx - r.w * 0.1, (cy + s * r.h / 4.0).round(), r.w * 0.2, 1.0),
-            ruler,
-        );
+        c.fill_rect(Rect::new(cx - r.w * 0.1, (cy + s * r.h / 4.0).round(), r.w * 0.2, 1.0), ruler);
     }
     let (l, rr) = a.trace(st);
-    let sep = if st.separation > 0 {
-        st.separation.min(1000) as f32 / 1000.0
-    } else {
-        0.0
-    };
+    let sep = if st.separation > 0 { st.separation.min(1000) as f32 / 1000.0 } else { 0.0 };
     let wave = color(st, WAVEFORM, fade);
     let glow = color(st, GLOW, fade);
     let half = r.h / 2.0;
@@ -345,11 +272,7 @@ fn scope(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
             for i in 0..n - 1 {
                 for s in 0..steps {
                     let t = s as f32 / steps as f32;
-                    let v = if st.interpolate {
-                        cubic(pts, i, t)
-                    } else {
-                        pts[i]
-                    };
+                    let v = if st.interpolate { cubic(pts, i, t) } else { pts[i] };
                     let fx = (i as f32 + t) / (n - 1) as f32;
                     let p = if st.pinch { pinch(fx) } else { 1.0 };
                     line.push((r.x + fx * r.w, y0 - v * amp * p));
@@ -377,20 +300,8 @@ fn scope(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
         draw(&l, cy - sep * r.h / 4.0, amp);
         draw(&rr, cy + sep * r.h / 4.0, amp);
         let lab = color(st, LABELS, 1.0);
-        c.text(
-            Font::new(9),
-            r.x + 8.0,
-            cy - sep * r.h / 4.0 - amp * 0.9,
-            lab,
-            "L",
-        );
-        c.text(
-            Font::new(9),
-            r.x + 8.0,
-            cy + sep * r.h / 4.0 + amp * 0.6,
-            lab,
-            "R",
-        );
+        c.text(Font::new(9), r.x + 8.0, cy - sep * r.h / 4.0 - amp * 0.9, lab, "L");
+        c.text(Font::new(9), r.x + 8.0, cy + sep * r.h / 4.0 + amp * 0.6, lab, "R");
     } else {
         let m: Vec<f32> = l.iter().zip(&rr).map(|(a, b)| 0.5 * (a + b)).collect();
         draw(&m, cy, half);
@@ -402,10 +313,7 @@ fn cubic(p: &[f32], i: usize, t: f32) -> f32 {
     let g = |k: isize| p[k.clamp(0, p.len() as isize - 1) as usize];
     let i = i as isize;
     let (p0, p1, p2, p3) = (g(i - 1), g(i), g(i + 1), g(i + 2));
-    0.5 * (2.0 * p1
-        + (-p0 + p2) * t
-        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
-        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t)
+    0.5 * (2.0 * p1 + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t)
 }
 
 // ---- Spectrum
@@ -416,38 +324,21 @@ pub const SPECTRUM_LABELS: f32 = 52.0;
 fn spectrum(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
     let lab = color(st, LABELS, 1.0);
     let ruler = color(st, SCOPE_RULER, 1.0);
-    let plot = Rect::new(
-        r.x + SPECTRUM_LABELS,
-        r.y + 6.0,
-        r.w - SPECTRUM_LABELS - 4.0,
-        r.h - 12.0,
-    );
+    let plot = Rect::new(r.x + SPECTRUM_LABELS, r.y + 6.0, r.w - SPECTRUM_LABELS - 4.0, r.h - 12.0);
     // Frequency labels: 20 Hz and round frequencies, kept 14 px apart; the octaves' C notes further left.
     let y_of = |f: f32| plot.bottom() - analysis::freq_pos(f, st.spectrum_curve) * plot.h;
     c.fill_rect(Rect::new(plot.x - 4.0, plot.y, 1.0, plot.h), ruler);
     let mut last = f32::MAX;
-    for &f in &[
-        20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 15000.0, 20000.0,
-    ] {
+    for &f in &[20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 15000.0, 20000.0] {
         let y = y_of(f);
         if last - y < 14.0 && f != 20.0 {
             continue;
         }
         last = y;
-        let (n, unit) = if f >= 1000.0 {
-            (format!("{}k", f / 1000.0), "Hz")
-        } else {
-            (format!("{f}"), "Hz")
-        };
+        let (n, unit) = if f >= 1000.0 { (format!("{}k", f / 1000.0), "Hz") } else { (format!("{f}"), "Hz") };
         let w = c.text_width(Font::new(9), unit);
         c.text_right(Font::new(9), plot.x - 6.0 - w, y - 6.0, lab, &n);
-        c.text(
-            Font::new(9),
-            plot.x - 6.0 - w,
-            y - 6.0,
-            lab.with_alpha(lab.a / 2),
-            unit,
-        );
+        c.text(Font::new(9), plot.x - 6.0 - w, y - 6.0, lab.with_alpha(lab.a / 2), unit);
         c.fill_rect(Rect::new(plot.x - 6.0, y.round(), 3.0, 1.0), ruler);
     }
     let mut last = f32::MAX;
@@ -478,10 +369,7 @@ fn spectrum(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
         .map(|y| {
             let p0 = 1.0 - (y as f32 + 1.0) / rows as f32;
             let p1 = 1.0 - y as f32 / rows as f32;
-            (
-                analysis::pos_freq(p0, st.spectrum_curve),
-                analysis::pos_freq(p1, st.spectrum_curve),
-            )
+            (analysis::pos_freq(p0, st.spectrum_curve), analysis::pos_freq(p1, st.spectrum_curve))
         })
         .collect();
     let bg = color(st, BACKGROUND, 1.0);
@@ -499,9 +387,7 @@ fn spectrum(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
     for (x, col) in a.columns.iter().skip(a.columns.len() - have).enumerate() {
         for (y, &(f0, f1)) in bins.iter().enumerate() {
             let k0 = (f0 / col.hz_per_bin) as usize;
-            let k1 = ((f1 / col.hz_per_bin).ceil() as usize)
-                .max(k0 + 1)
-                .min(col.db.len());
+            let k1 = ((f1 / col.hz_per_bin).ceil() as usize).max(k0 + 1).min(col.db.len());
             let mut d = FLOOR_DB;
             for k in k0.min(col.db.len().saturating_sub(1))..k1 {
                 d = d.max(col.db[k]);
@@ -511,12 +397,7 @@ fn spectrum(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
         }
     }
     let w = have as f32;
-    c.image(
-        Rect::new(plot.right() - w, plot.y, w, plot.h),
-        have,
-        rows,
-        &px,
-    );
+    c.image(Rect::new(plot.right() - w, plot.y, w, plot.h), have, rows, &px);
     keyboard(c, st, plot, lab);
 }
 
@@ -537,15 +418,9 @@ fn keyboard(c: &mut Canvas, st: &State, plot: Rect, lab: Color) {
         let y = y_of(f);
         let h = (y_of(f / 2f32.powf(1.0 / 24.0)) - y_of(f * 2f32.powf(1.0 / 24.0))).max(1.0);
         if matches!(n % 12, 1 | 3 | 6 | 8 | 10) {
-            c.fill_rect(
-                Rect::new(kb.x, y - h / 2.0, kb.w * 0.6, h),
-                Color::rgb(0x202020),
-            );
+            c.fill_rect(Rect::new(kb.x, y - h / 2.0, kb.w * 0.6, h), Color::rgb(0x202020));
         } else if h > 2.5 {
-            c.fill_rect(
-                Rect::new(kb.x, (y + h / 2.0).round(), kb.w, 1.0),
-                Color::rgb(0x8a8a8a),
-            );
+            c.fill_rect(Rect::new(kb.x, (y + h / 2.0).round(), kb.w, 1.0), Color::rgb(0x8a8a8a));
         }
     }
 }
@@ -647,11 +522,7 @@ fn table_place(t: &[(f32, f32)], db: f32) -> f32 {
 
 pub fn meter_place(db: f32, scale: i32) -> f32 {
     let s = scale.clamp(0, 256) as f32 / 128.0;
-    let (a, b, f) = if s <= 1.0 {
-        (&SCALE_0[..], &SCALE_128[..], s)
-    } else {
-        (&SCALE_128[..], &SCALE_256[..], s - 1.0)
-    };
+    let (a, b, f) = if s <= 1.0 { (&SCALE_0[..], &SCALE_128[..], s) } else { (&SCALE_128[..], &SCALE_256[..], s - 1.0) };
     let p = table_place(a, db) * (1.0 - f) + table_place(b, db) * f;
     p.clamp(-0.5, METER_FLOOR)
 }
@@ -677,31 +548,18 @@ fn meter(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
     let y_of = |db: f32| plot.y + meter_place(db, st.meter_scale) * plot.h;
     // dB labels: 0 dB always, then every dB outward from it (up, then down), kept 12 px from those already placed.
     let mut placed: Vec<f32> = Vec::new();
-    let order = std::iter::once(0.0)
-        .chain((1..=15).map(|d| d as f32))
-        .chain((1..=96).map(|d| -(d as f32)));
+    let order = std::iter::once(0.0).chain((1..=15).map(|d| d as f32)).chain((1..=96).map(|d| -(d as f32)));
     for d in order {
         let y = y_of(d);
-        if y < r.y + 2.0 || y >= plot.bottom() - 6.0 || placed.iter().any(|&p| (p - y).abs() < 12.0)
-        {
+        if y < r.y + 2.0 || y >= plot.bottom() - 6.0 || placed.iter().any(|&p| (p - y).abs() < 12.0) {
             continue;
         }
         placed.push(y);
-        let s = if d > 0.0 {
-            format!("+{d}")
-        } else {
-            format!("{d}")
-        };
+        let s = if d > 0.0 { format!("+{d}") } else { format!("{d}") };
         let unit = "dB";
         let uw = c.text_width(Font::new(8), unit);
         c.text_right(Font::new(9), plot.x - 6.0 - uw - 2.0, y - 6.0, lab, &s);
-        c.text(
-            Font::new(8),
-            plot.x - 6.0 - uw,
-            y - 5.0,
-            lab.with_alpha(lab.a / 2),
-            unit,
-        );
+        c.text(Font::new(8), plot.x - 6.0 - uw, y - 5.0, lab.with_alpha(lab.a / 2), unit);
         c.fill_rect(Rect::new(plot.x - 4.0, y.round(), 3.0, 1.0), ruler);
     }
     c.fill_rect(Rect::new(plot.x - 2.0, r.y + 4.0, 1.0, r.h - 8.0), ruler);
@@ -718,20 +576,14 @@ fn meter(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
             let y1 = (y - 2.0).max(top);
             let db = level_at(st, plot, (y + y1) / 2.0);
             let col = meter_color(st, db);
-            c.fill_rect(
-                Rect::new(bar.x, y1, bar.w, y - y1),
-                col.with_alpha((col.a as f32 * fade) as u8),
-            );
+            c.fill_rect(Rect::new(bar.x, y1, bar.w, y - y1), col.with_alpha((col.a as f32 * fade) as u8));
             y = y1;
         }
         let h = a.hold[ch].db;
         if h > FLOOR_DB + 1.0 && st.meter_hold > 0 {
             let hy = y_of(h);
             let col = meter_color(st, h);
-            c.fill_rect(
-                Rect::new(bar.x, (hy - 1.0).round(), bar.w, 2.0),
-                col.with_alpha((col.a as f32 * fade) as u8),
-            );
+            c.fill_rect(Rect::new(bar.x, (hy - 1.0).round(), bar.w, 2.0), col.with_alpha((col.a as f32 * fade) as u8));
         }
     }
     // The glowing lights at 0 dB.
@@ -772,14 +624,7 @@ fn vector(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
         let mut t: f32 = 0.12;
         while t < 0.92 {
             let t1 = (t + 0.06).min(0.92);
-            c.line(
-                cx + dx * t,
-                cy + dy * t,
-                cx + dx * t1,
-                cy + dy * t1,
-                2.0,
-                ruler.with_alpha(ruler.a / 2),
-            );
+            c.line(cx + dx * t, cy + dy * t, cx + dx * t1, cy + dy * t1, 2.0, ruler.with_alpha(ruler.a / 2));
             t += 0.1;
         }
     }
@@ -788,11 +633,7 @@ fn vector(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
     c.text_right(f, r.right() - r.w * 0.12, r.y + 8.0, lab, "+ R");
     c.text(f, r.x + r.w * 0.12, r.bottom() - 20.0, lab, "- R");
     c.text_right(f, r.right() - r.w * 0.12, r.bottom() - 20.0, lab, "- L");
-    let pts: Vec<(f32, f32)> = a
-        .lissajous(st)
-        .iter()
-        .map(|&(s, m)| (cx + s * r.w / 2.0, cy - m * r.h / 2.0))
-        .collect();
+    let pts: Vec<(f32, f32)> = a.lissajous(st).iter().map(|&(s, m)| (cx + s * r.w / 2.0, cy - m * r.h / 2.0)).collect();
     if pts.len() < 2 {
         return;
     }
@@ -813,16 +654,8 @@ fn vector(c: &mut Canvas, st: &State, a: &Analyzer, r: Rect, fade: f32) {
         }
         // Tube: a dark edge, the body, a light core.
         _ => {
-            c.polyline(
-                &pts,
-                thick + 1.5,
-                Color::rgb(0x000000).with_alpha(wave.a / 2),
-            );
-            c.polyline(
-                &pts,
-                thick,
-                wave.mix(Color::rgb(0x000000).with_alpha(wave.a), 0.25),
-            );
+            c.polyline(&pts, thick + 1.5, Color::rgb(0x000000).with_alpha(wave.a / 2));
+            c.polyline(&pts, thick, wave.mix(Color::rgb(0x000000).with_alpha(wave.a), 0.25));
             c.polyline(&pts, (thick * 0.4).max(1.0), wave);
         }
     }
@@ -857,30 +690,20 @@ fn hint(c: &mut Canvas, st: &State, _a: &Analyzer, r: Rect, mode: Mode, x: f32, 
         Mode::Vectorscope => {
             let s = (x - r.cx()) / (r.w / 2.0);
             let m = (r.cy() - y) / (r.h / 2.0);
-            let pan = if (s.abs() + m.abs()) > 1e-3 {
-                s / (s.abs() + m.abs()) * 100.0
-            } else {
-                0.0
-            };
+            let pan = if (s.abs() + m.abs()) > 1e-3 { s / (s.abs() + m.abs()) * 100.0 } else { 0.0 };
             format!("Pan {pan:+.0}%")
         }
     };
     c.fill_rect(Rect::new(x.round(), r.y, 1.0, r.h), loc);
     c.fill_rect(Rect::new(r.x, y.round(), r.w, 1.0), loc);
     let f = Font::new(9);
-    let tx = if x + 8.0 + c.text_width(f, &text) > r.right() {
-        x - 8.0 - c.text_width(f, &text)
-    } else {
-        x + 8.0
-    };
+    let tx = if x + 8.0 + c.text_width(f, &text) > r.right() { x - 8.0 - c.text_width(f, &text) } else { x + 8.0 };
     c.text(f, tx, y - 16.0, color(st, HINT, 1.0), &text);
 }
 
 /// The note nearest a frequency, e.g. "A4".
 pub fn note_name(f: f32) -> String {
-    const N: [&str; 12] = [
-        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-    ];
+    const N: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     let n = (12.0 * (f / 440.0).log2() + 69.0).round() as i32;
     format!("{}{}", N[n.rem_euclid(12) as usize], n.div_euclid(12) - 1)
 }
@@ -914,34 +737,14 @@ mod tests {
     #[test]
     fn auto_mode_follows_the_stored_window() {
         let area = Rect::new(0.0, 0.0, 600.0, 200.0);
-        let st = |window, mode| State {
-            auto_mode: true,
-            window,
-            mode,
-            ..State::new_default()
-        };
-        assert_eq!(
-            shown_mode(&st([0, 0, 40, 700], Mode::Oscilloscope), area),
-            Mode::Meter
-        );
-        assert_eq!(
-            shown_mode(&st([0, 0, 300, 120], Mode::Meter), area),
-            Mode::Oscilloscope
-        );
-        assert_eq!(
-            shown_mode(&st([0, 0, 40, 700], Mode::Spectrum), area),
-            Mode::Spectrum
-        );
-        assert_eq!(
-            shown_mode(&st([0, 0, 195, 195], Mode::Vectorscope), area),
-            Mode::Vectorscope
-        );
+        let st = |window, mode| State { auto_mode: true, window, mode, ..State::new_default() };
+        assert_eq!(shown_mode(&st([0, 0, 40, 700], Mode::Oscilloscope), area), Mode::Meter);
+        assert_eq!(shown_mode(&st([0, 0, 300, 120], Mode::Meter), area), Mode::Oscilloscope);
+        assert_eq!(shown_mode(&st([0, 0, 40, 700], Mode::Spectrum), area), Mode::Spectrum);
+        assert_eq!(shown_mode(&st([0, 0, 195, 195], Mode::Vectorscope), area), Mode::Vectorscope);
         // The box keeps the window's shape inside the area, centred.
         let b = box_rect(&st([0, 0, 200, 400], Mode::Meter), area);
-        assert!(
-            (b.w / b.h - 0.5).abs() < 0.01 && (b.cx() - 300.0).abs() < 1.0,
-            "{b:?}"
-        );
+        assert!((b.w / b.h - 0.5).abs() < 0.01 && (b.cx() - 300.0).abs() < 1.0, "{b:?}");
         // Never narrower than 72 px.
         assert_eq!(box_rect(&st([0, 0, 20, 800], Mode::Meter), area).w, 72.0);
     }

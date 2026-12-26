@@ -34,9 +34,7 @@ const MIN_SIDE: i32 = 24;
 /// Opens the floating display when the state is Visible and it is not open. On `editor`'s GUI thread (its tick).
 pub fn ensure(params: &Arc<DropParams>, shared: &Arc<Shared>, editor: &Window) {
     {
-        let Ok(mut open) = shared.float_thread.lock() else {
-            return;
-        };
+        let Ok(mut open) = shared.float_thread.lock() else { return };
         if open.as_ref().is_some_and(|t| !t.finished()) {
             return;
         }
@@ -48,14 +46,11 @@ pub fn ensure(params: &Arc<DropParams>, shared: &Arc<Shared>, editor: &Window) {
         return;
     }
     let (p, s) = (params.clone(), shared.clone());
-    let opened = editor.floating(
-        sized(if st.mini { st.mini_window } else { st.window }),
-        move |win| {
-            if let Some(f) = Float::new(win, p, s) {
-                f.run();
-            }
-        },
-    );
+    let opened = editor.floating(sized(if st.mini { st.mini_window } else { st.window }), move |win| {
+        if let Some(f) = Float::new(win, p, s) {
+            f.run();
+        }
+    });
     if let (Some(t), Ok(mut open)) = (opened, shared.float_thread.lock()) {
         *open = Some(t);
     }
@@ -69,12 +64,7 @@ pub fn close(shared: &Shared) {
 
 /// A rectangle at least `MIN_SIDE` a side.
 fn sized(r: Rect4) -> Rect4 {
-    [
-        r[0],
-        r[1],
-        r[0] + (r[2] - r[0]).max(MIN_SIDE),
-        r[1] + (r[3] - r[1]).max(MIN_SIDE),
-    ]
+    [r[0], r[1], r[0] + (r[2] - r[0]).max(MIN_SIDE), r[1] + (r[3] - r[1]).max(MIN_SIDE)]
 }
 
 #[derive(Clone, Copy)]
@@ -107,10 +97,7 @@ struct Picture {
 
 impl Picture {
     fn device(&self) -> (u32, u32) {
-        (
-            ((self.size.0 * self.scale).round() as u32).max(1),
-            ((self.size.1 * self.scale).round() as u32).max(1),
-        )
+        (((self.size.0 * self.scale).round() as u32).max(1), ((self.size.1 * self.scale).round() as u32).max(1))
     }
 
     /// A window of `size` points at backing scale `scale`.
@@ -136,8 +123,7 @@ impl Picture {
         let (w, h) = self.device();
         self.frame.resize((w * h) as usize, 0);
         let area = Rect::new(0.0, 0.0, self.size.0, self.size.1);
-        self.logic
-            .paint_see_through(&mut self.canvas, area, &mut self.buffers, &mut self.frame);
+        self.logic.paint_see_through(&mut self.canvas, area, &mut self.buffers, &mut self.frame);
         if self.frame != self.shown {
             win.blit_alpha(&self.frame, w, h);
             self.shown.clone_from(&self.frame);
@@ -165,31 +151,11 @@ impl Float {
         let placed = logic.window_rect();
         let r = sized(placed);
         let (scale, size) = (win.scale(), ((r[2] - r[0]) as f32, (r[3] - r[1]) as f32));
-        let device = (
-            ((size.0 * scale).round() as u32).max(1),
-            ((size.1 * scale).round() as u32).max(1),
-        );
+        let device = (((size.0 * scale).round() as u32).max(1), ((size.1 * scale).round() as u32).max(1));
         let canvas = Canvas::new(device.0, device.1, scale).ok()?;
-        let pic = Picture {
-            logic,
-            canvas,
-            size,
-            scale,
-            buffers: SeeThrough::default(),
-            frame: Vec::new(),
-            shown: Vec::new(),
-            last: Instant::now(),
-        };
+        let pic = Picture { logic, canvas, size, scale, buffers: SeeThrough::default(), frame: Vec::new(), shown: Vec::new(), last: Instant::now() };
         let solid = pic.logic.st.solid;
-        let mut f = Float {
-            win,
-            pic,
-            palette: os_plugkit::palette(),
-            placed,
-            drag: None,
-            gripped: false,
-            solid,
-        };
+        let mut f = Float { win, pic, palette: os_plugkit::palette(), placed, drag: None, gripped: false, solid };
         f.pic.show(&f.win);
         f.settle();
         Some(f)
@@ -234,8 +200,7 @@ impl Float {
                 self.placed = want;
                 let r = sized(want);
                 self.win.place(r);
-                self.pic
-                    .set_size(((r[2] - r[0]) as f32, (r[3] - r[1]) as f32), self.pic.scale);
+                self.pic.set_size(((r[2] - r[0]) as f32, (r[3] - r[1]) as f32), self.pic.scale);
             }
         }
         self.pic.show(&self.win);
@@ -245,14 +210,7 @@ impl Float {
     /// On the desktop as the state says, and on or off the screen as the host stands.
     fn settle(&mut self) {
         let st = &self.pic.logic.st;
-        let (solid, f) = (
-            st.solid,
-            Floating {
-                owned: !st.on_desktop,
-                front: st.keep_in_front,
-                solid: st.solid,
-            },
-        );
+        let (solid, f) = (st.solid, Floating { owned: !st.on_desktop, front: st.keep_in_front, solid: st.solid });
         self.win.set_floating(f);
         if solid != self.solid {
             self.solid = solid;
@@ -287,16 +245,8 @@ impl Float {
             Button::Left => {
                 self.win.raise();
                 if let Some(at) = self.win.frame() {
-                    let kind = if self.in_grip(x, y) {
-                        DragKind::Size
-                    } else {
-                        DragKind::Move
-                    };
-                    self.drag = Some(Drag {
-                        kind,
-                        from: self.pointer(),
-                        at,
-                    });
+                    let kind = if self.in_grip(x, y) { DragKind::Size } else { DragKind::Move };
+                    self.drag = Some(Drag { kind, from: self.pointer(), at });
                 }
             }
             Button::Middle => self.pic.logic.toggle_hold(),
@@ -309,10 +259,7 @@ impl Float {
                     pic.tick();
                     pic.show(w);
                 };
-                if let Some(cmd) = self
-                    .win
-                    .popup_live(p.0, p.1, &def, &self.palette, scale, live)
-                {
+                if let Some(cmd) = self.win.popup_live(p.0, p.1, &def, &self.palette, scale, live) {
                     self.pic.logic.pick(&MenuReq::Display, cmd, 0.0, 0.0);
                 }
             }
@@ -327,20 +274,13 @@ impl Float {
             return;
         };
         let p = self.pointer();
-        let (dx, dy) = (
-            (p.0 - d.from.0).round() as i32,
-            (p.1 - d.from.1).round() as i32,
-        );
+        let (dx, dy) = ((p.0 - d.from.0).round() as i32, (p.1 - d.from.1).round() as i32);
         match d.kind {
-            DragKind::Move => {
-                self.win
-                    .set_frame([d.at[0] + dx, d.at[1] + dy, d.at[2] + dx, d.at[3] + dy])
-            }
+            DragKind::Move => self.win.set_frame([d.at[0] + dx, d.at[1] + dy, d.at[2] + dx, d.at[3] + dy]),
             DragKind::Size => {
                 let r = sized([d.at[0], d.at[1], d.at[2] + dx, d.at[3] + dy]);
                 self.win.set_frame(r);
-                self.pic
-                    .set_size(((r[2] - r[0]) as f32, (r[3] - r[1]) as f32), self.pic.scale);
+                self.pic.set_size(((r[2] - r[0]) as f32, (r[3] - r[1]) as f32), self.pic.scale);
                 self.pic.show(&self.win);
             }
         }
