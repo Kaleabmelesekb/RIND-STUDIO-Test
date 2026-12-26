@@ -14,7 +14,8 @@
 use std::f32::consts::PI;
 use std::sync::OnceLock;
 
-use crate::{Instrument, ProcessContext};
+use crate::ProcessContext;
+use crate::instrument::Instrument;
 
 /// Waves per table.
 pub const FRAMES: usize = 32;
