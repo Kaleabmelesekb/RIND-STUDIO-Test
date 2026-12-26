@@ -14,8 +14,8 @@
 use std::f32::consts::PI;
 use std::sync::OnceLock;
 
-use crate::ProcessContext;
 use crate::instrument::Instrument;
+use crate::ProcessContext;
 
 /// Waves per table.
 pub const FRAMES: usize = 32;
@@ -86,7 +86,7 @@ struct Level {
 fn partial(table: usize, at: f32, h: usize) -> (f32, f32) {
     let n = h as f32;
     let odd = h % 2 == 1;
-    let alternate = |k: usize| if k % 2 == 0 { 1.0 } else { -1.0 };
+    let alternate = |k: usize| if k.is_multiple_of(2) { 1.0 } else { -1.0 };
     match table {
         // Sine, triangle, saw, square: a blend of two neighbouring series.
         0 => {
@@ -424,17 +424,15 @@ impl Instrument for Wavetable {
         let bend = self.bend;
         let frames = left.len().min(right.len());
         for v in self.voices.iter_mut().filter(|v| v.stage != Stage::Idle) {
-            let k = level_for(v.inc * (1.0 + detune) * bend)
-                .max(0)
-                .min(LEVELS - 1);
+            let k = level_for(v.inc * (1.0 + detune) * bend).clamp(0, LEVELS - 1);
             v.level = k;
             let level = &levels[k];
             let len = level.len;
             let norm = 1.0 / (v.count as f32).sqrt();
             let mut gains = [(0.0f32, 0.0f32); MAX_UNISON];
-            for u in 0..v.count {
-                let (l, r) = pan_gains(v.note_pan + v.offset[u] * spread);
-                gains[u] = (l * norm * amp * v.gain, r * norm * amp * v.gain);
+            for (gain, offset) in gains.iter_mut().zip(v.offset).take(v.count) {
+                let (l, r) = pan_gains(v.note_pan + offset * spread);
+                *gain = (l * norm * amp * v.gain, r * norm * amp * v.gain);
             }
             let incs: [f32; MAX_UNISON] =
                 std::array::from_fn(|u| (v.inc * (1.0 + v.offset[u] * detune) * bend).min(0.5));
